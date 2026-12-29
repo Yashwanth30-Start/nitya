@@ -23,7 +23,7 @@ Google only answers apps that carry an ID. One ID serves Drive, YouTube and all 
 4. Under [Clients](https://console.cloud.google.com/auth/clients), create a client of type **Web application**:
    - Authorized JavaScript origin: `https://yashwanth30-start.github.io` (nothing after it)
    - Authorized redirect URI: `https://yashwanth30-start.github.io/nitya/` (with the slash at the end)
-5. Paste the client ID in the app when it asks, or put it in `src/config.js` so no device has to ask. A client ID is not a password. Never put a client *secret* in this repository.
+5. Put the client ID in `src/config.js`, so no device has to ask. This copy already has one. If the line is empty, the app asks you to paste it. A client ID is not a password. Never put a client *secret* in this repository.
 
 Google warns that it has not verified the app, because you made it. Press Continue. A sign-in lasts one hour, and while the project is in testing Google asks for consent again every 7 days. Saved songs need neither.
 

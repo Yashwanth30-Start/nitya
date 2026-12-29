@@ -10,7 +10,8 @@ import * as store from './store.js';
 export function cloud(app) {
   const { tracks, lists, P, sync, sheet, confirmIt, dlg } = app; let busy = false, D = null, shown = 40;
   const btn = (label, f, x = {}) => h('button', { class: 'btn' + (x.main ? ' main' : ''), onclick: f, disabled: x.off, id: x.id }, x.icon && icon(x.icon), label), close = f => () => { dlg.close(); f?.(); };
-  const clientId = () => P.clientId || CLIENT_ID, ago = t => { const m = Math.round((Date.now() - t) / 60e3); return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 2880 ? `${plural(Math.round(m / 60), 'hour')} ago` : `${Math.round(m / 1440)} days ago`; };
+  const clientId = () => CLIENT_ID || P.clientId, /* the built-in ID wins, so a mistyped one on a phone cannot get stuck */
+    ago = t => { const m = Math.round((Date.now() - t) / 60e3); return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 2880 ? `${plural(Math.round(m / 60), 'hour')} ago` : `${Math.round(m / 1440)} days ago`; };
 
   // ---- Signing in ------------------------------------------------------------------------------
   /** Go to Google. `then` says what to do on return. */
