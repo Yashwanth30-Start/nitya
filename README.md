@@ -1,6 +1,6 @@
 # Nitya
 
-A plain music player for your own songs, made for old songs and an iPhone. Songs live on the phone, so they play with no signal and with the screen locked.
+A music player for your own songs, made for old songs and an iPhone. Songs come from Google Drive, a folder or single files. Saved songs play with no signal and with the screen locked.
 
 - App: `https://yashwanth30-start.github.io/nitya/`
 - Song finder, for a computer: `https://yashwanth30-start.github.io/nitya/finder.html`
@@ -8,10 +8,33 @@ A plain music player for your own songs, made for old songs and an iPhone. Songs
 ## Put it on an iPhone
 
 1. Open the app address in Safari. Tap Share, then **Add to Home Screen**.
-2. Open Nitya from its new icon. **Do this before adding songs.** An iPhone keeps a Safari tab's songs apart from the installed app's.
-3. Tap **+** and choose songs, or a pack from the song finder, in the Files app.
+2. Open Nitya from its new icon. **Do this before adding songs or linking Google.** An iPhone keeps a Safari tab's songs apart from the installed app's.
+3. Tap **+** and choose Google Drive, a folder (iOS 18.4 or newer) or song files.
 
 Apple Music downloads cannot be added. They are copy-protected.
+
+## Set up Google (once)
+
+Google only answers apps that carry an ID. One ID serves Drive, YouTube and all your Gmail accounts. A computer is easiest.
+
+1. [Create a project](https://console.cloud.google.com/projectcreate).
+2. Enable the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) and the [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com).
+3. Under [Audience](https://console.cloud.google.com/auth/audience), choose **External**, leave it in testing, and add every Gmail you use as a test user.
+4. Under [Clients](https://console.cloud.google.com/auth/clients), create a client of type **Web application**:
+   - Authorized JavaScript origin: `https://yashwanth30-start.github.io` (nothing after it)
+   - Authorized redirect URI: `https://yashwanth30-start.github.io/nitya/` (with the slash at the end)
+5. Paste the client ID in the app when it asks, or put it in `src/config.js` so no device has to ask. A client ID is not a password. Never put a client *secret* in this repository.
+
+Google warns that it has not verified the app, because you made it. Press Continue. A sign-in lasts one hour, and while the project is in testing Google asks for consent again every 7 days. Saved songs need neither.
+
+## Google Drive
+
+- **Link** the folder you upload to. Every song in it joins the library with its folders.
+- **Play** from Drive while signed in. The next two songs are fetched ahead, and the last 60 played are kept.
+- **Save** a folder or everything on the phone. *Save small* makes 128 kbps copies. Closing the app only pauses it.
+- **Find duplicates** (Settings) compares the exact file, then film, song name and length. The best copy stays: lossless first, then the biggest. You see the list first, and extras go to Drive's bin, where they stay for 30 days. Jukebox files are listed and never ticked for you.
+
+The app asks to *look at* Drive. It asks to *edit* only when you move duplicates.
 
 ## Bring songs from a computer
 
@@ -34,20 +57,27 @@ Nothing is uploaded and nothing on the drive is changed.
 | Your files on a computer | Yes | Yes | Resumes |
 | YouTube | No, YouTube must stay on screen | No | Resumes on screen |
 
-Weekdays (Monday Shiva, Friday Durga and so on) appear in the YouTube screen once your account is linked. The rules are in `src/days.js`.
+## YouTube
 
-## Link YouTube (about ten minutes, once)
+Link one account or several. The app reads each one's likes and playlists, and spots the songs you already own, so a playlist can play from your files. The rest play in YouTube's own player.
 
-1. In [Google Cloud](https://console.cloud.google.com/apis/library/youtube.googleapis.com), make a project and enable **YouTube Data API v3**.
-2. Set up the consent screen as **External** and add your own Gmail as a test user.
-3. Create an OAuth client ID of type **Web application**. Authorised JavaScript origin: `https://yashwanth30-start.github.io`, with no `/nitya` and no slash at the end.
-4. Paste the client ID in the app's YouTube screen. A client ID is not a password. Never put a client *secret* in this repository.
+It does not skip ads or play YouTube in the background. YouTube's rules forbid both, and an app that tries loses its access. It cannot read your recommendations either, because YouTube does not share them with apps. Saved YouTube data is cleared after 30 days, also by rule: press *Read again* to bring it back.
+
+The weekday rules (Monday Shiva, Friday Durga and so on) are in `src/days.js`.
 
 ## Files
 
 | File | Job |
 |---|---|
 | `index.html`, `src/app.js` | The player: state, buttons, screens |
+| `src/scene.js` | The moving background and everything that turns in 3D as you scroll |
+| `src/shelves.js` | The home shelves: folders, old films, playlists |
+| `src/cloud.js` | The Google Drive screens, and the duplicate list |
+| `src/google.js`, `src/config.js` | Signing in, and your client ID |
+| `src/drive.js`, `src/sync.js` | Talks to Drive, and saves its songs on the device |
+| `src/names.js`, `src/folders.js` | Reads film, year and song from file names, and builds the folder tree |
+| `src/dupes.js`, `src/probe.js` | Decides what is a copy, and reads a song's length from its first few kilobytes |
+| `src/covers.js` | Cover pictures, and a printed sleeve for films without one |
 | `finder.html`, `src/finder.js` | The song finder |
 | `src/library.js` | Song rules: old or not, which copy is best, what is a duplicate |
 | `src/engine.js` | All sound: equalizer, crossfade, calls, and the iPhone workarounds |
@@ -55,7 +85,7 @@ Weekdays (Monday Shiva, Friday Durga and so on) appear in the YouTube screen onc
 | `src/pack.js` | Writes and reads the `.zip` packs |
 | `src/store.js` | Saves songs and settings on the device (IndexedDB) |
 | `src/tags.js` | Reads title, singer, year, cover and lyrics from files |
-| `src/youtube.js`, `src/days.js` | YouTube likes and the weekday rules |
+| `src/youtube.js`, `src/yt-view.js`, `src/days.js` | YouTube accounts, their screen, and the weekday rules |
 | `src/halo.js`, `src/dom.js` | Visualizer, and small page helpers |
 | `sw.js` | Lets the app open with no signal |
 
@@ -69,4 +99,4 @@ There is no build step. Edit a file, raise `VERSION` in `sw.js`, and push to `ma
 
 ## Credits
 
-Typeface: Anek Telugu and Latin by Ek Type (SIL Open Font License). MP3 encoder: [lamejs](https://www.npmjs.com/package/@breezystack/lamejs), a JavaScript port of [LAME](https://lame.sourceforge.io), LGPL 3.0, unmodified in `src/vendor/`.
+Typeface: Anek Telugu and Latin by Ek Type (SIL Open Font License). MP3 encoder: [lamejs](https://www.npmjs.com/package/@breezystack/lamejs), a JavaScript port of [LAME](https://lame.sourceforge.io), LGPL 3.0, unmodified in `src/vendor/`. Background: [Vanta.js](https://www.vantajs.com) on [three.js](https://threejs.org), with its water replaced by slower waves. Smooth scrolling: [Lenis](https://lenis.dev). All three are MIT licensed and unmodified in `src/vendor/`.

@@ -141,6 +141,7 @@ export async function readTags(file, name = file.name || '') {
   } catch (e) { console.warn('Could not read tags for', name, e); }
   const base = tidy(name.replace(/\.[^.]+$/, '')).replace(/^\d{1,3}[\s.\-–)]+/, '');
   out.title = tidy(out.title); out.artist = tidy(out.artist); out.album = tidy(out.album);
+  out.titled = !!out.title; // false: what follows is a guess from the file name
   if (!out.title) { const m = base.match(/^(.+?)\s+[-–]\s+(.+)$/); if (m && !out.artist) { out.artist = m[1]; out.title = m[2]; } else out.title = base || 'Untitled'; }
   return out;
 }

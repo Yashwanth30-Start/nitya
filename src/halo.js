@@ -3,7 +3,7 @@
 export class Halo {
   constructor(canvas, engine) {
     this.c = canvas; this.x = canvas.getContext('2d'); this.e = engine; this.mode = 'halo'; this.v = new Float32Array(72); this.box = null;
-    this.still = matchMedia('(prefers-reduced-motion: reduce)'); this.f = null; this.on = false;
+    this.ink = '255,250,240'; this.still = matchMedia('(prefers-reduced-motion: reduce)'); this.f = null; this.on = false;
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(canvas);
   }
   size() { const r = this.c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); this.w = r.width; this.h = r.height; this.c.width = r.width * d; this.c.height = r.height * d; this.x.setTransform(d, 0, 0, d, 0, 0); this.draw(); }
@@ -32,19 +32,19 @@ export class Halo {
       const d = (i + .5) / n * total; let px, py, nx, ny;
       if (d < q) { const a = d / q * Math.PI / 2; px = Math.sin(a) * rx; py = -Math.cos(a) * ry; nx = Math.sin(a) / rx; ny = -Math.cos(a) / ry; const l = Math.hypot(nx, ny); nx /= l; ny /= l; } else { px = rx; py = d - q; const k = (d - q) / side; nx = 1; ny = -.35 * k; }
       const taper = 1 - (i / n) ** 2 * .86, l = 5 + v[i] * len * taper + (i % 4 === 0 ? 4 : 0), g = 9, wd = 1.5 + v[i] * 2.2, X = cx + s * (px + nx * g), Y = top + py + ny * g;
-      x.fillStyle = `rgba(255,${238 - v[i] * 26},${214 - v[i] * 84},${.2 + v[i] * .62})`; x.beginPath();
+      x.fillStyle = `rgba(${this.ink},${.34 + v[i] * .6})`; x.beginPath();
       x.moveTo(X - s * ny * wd, Y + nx * wd); x.quadraticCurveTo(X + s * nx * l * .5 - s * ny * wd * .9, Y + ny * l * .5 + nx * wd * .9, X + s * nx * l, Y + ny * l); x.quadraticCurveTo(X + s * nx * l * .5 + s * ny * wd * .9, Y + ny * l * .5 - nx * wd * .9, X + s * ny * wd, Y - nx * wd); x.fill();
     }
   }
   strings(x, w, h, v, b) { // four tanpura strings, each following its own slice of the spectrum
     const t = performance.now() / 1000; x.lineWidth = 1.4;
     for (let s = 0; s < 4; s++) {
-      const y = b.y + b.h * (.3 + s * .14), a = (v[4 + s * 9] + v[8 + s * 9]) * 26; x.strokeStyle = `rgba(255,240,215,${.32 + Math.min(.55, a / 40)})`; x.beginPath();
+      const y = b.y + b.h * (.3 + s * .14), a = (v[4 + s * 9] + v[8 + s * 9]) * 26; x.strokeStyle = `rgba(${this.ink},${.4 + Math.min(.55, a / 40)})`; x.beginPath();
       for (let i = 0; i <= 120; i++) { const u = i / 120; x.lineTo(u * w, y + Math.sin(u * Math.PI) * Math.sin(u * Math.PI * (3 + s * 2)) * Math.cos(t * (9 + s * 3)) * a); } x.stroke();
     }
   }
   bars(x, w, h, v) {
-    const n = v.length, g = w / (n * 2); x.fillStyle = 'rgba(255,255,255,.17)';
+    if (!this.on && v.every(a => a < .004)) return; const n = v.length, g = w / (n * 2); x.fillStyle = `rgba(${this.ink},.3)`;
     for (let i = 0; i < n; i++) { const l = 2 + v[i] * h * .4; for (const s of [-1, 1]) x.fillRect(w / 2 + (s > 0 ? i * g : -(i + 1) * g) + g * .2, h - l, g * .6, l); }
   }
 }

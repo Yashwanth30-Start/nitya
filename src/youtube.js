@@ -1,52 +1,59 @@
-// youtube.js: your YouTube likes, played by YouTube's own player.
+// youtube.js: likes and playlists from any number of YouTube accounts, played by YouTube's own player.
 //
-// WHAT THIS CAN DO: read your likes and playlists (read-only sign-in), sort them by weekday,
-// put audio-only uploads first, and play them in the official player while it is on screen.
-// WHAT IT WILL NOT DO: play with the screen off, or strip the audio out of a video. YouTube's developer
-// policy forbids both, and tools that try get broken without warning. That is what Premium sells.
+// WHAT THIS CAN DO: read likes and playlists (read-only sign-in), sort likes by weekday, spot the songs you already own as
+// files, and play the rest in the official player while it is on screen.
+// WHAT IT WILL NOT DO: skip ads, play with the screen off, or strip the audio out of a video. YouTube's developer policy
+// forbids all three, and an app that tries gets its access switched off. That is what Premium sells.
 import { classify, OPENING } from './days.js';
+import { ask } from './google.js';
+import { fold, songKey } from './names.js';
 import * as store from './store.js';
 
-const API = 'https://www.googleapis.com/youtube/v3/', SCOPE = 'https://www.googleapis.com/auth/youtube.readonly', MONTH = 30 * 864e5;
+const API = 'https://www.googleapis.com/youtube/v3/', MONTH = 30 * 864e5;
 const script = src => new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Could not reach ' + new URL(src).host)); document.head.append(s); });
 const secs = iso => { const m = /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso || '') || []; return (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0); };
+const label = s => String(s || '').replace(/ - Topic$/, '');
+
+/** Pair videos with songs you own. A video called "Lahiri Lahiri Full Song | Mayabazar | NTR" is your "Lahiri Lahiri" from Mayabazar. */
+export function owned(videos, tracks) {
+  const by = new Map(), out = new Map(); // songs filed under their first five letters, so 2,000 videos and 3,000 songs take moments
+  for (const t of tracks) { const k = songKey(t.title); if (k.length >= 5) { const p = k.slice(0, 5); (by.get(p) || by.set(p, []).get(p)).push({ t, k, f: fold(t.album), a: fold(t.artist) }); } }
+  for (const v of videos) {
+    const all = fold(v.title), who = fold(v.by); let best = null, top = 0;
+    for (let i = 0; i + 5 <= all.length; i++) for (const x of by.get(all.slice(i, i + 5)) || []) { if (!all.startsWith(x.k, i)) continue; const film = x.f.length >= 4 && (all.includes(x.f) || who.includes(x.f)), voice = x.a.length >= 5 && (all.includes(x.a) || who.includes(x.a)), n = x.k.length + (film ? 20 : 0) + (voice ? 10 : 0) + (i ? 0 : 3); if ((film || voice || (!i && x.k.length >= 10)) && n > top) { top = n; best = x.t; } }
+    if (best) out.set(v.id, best);
+  }
+  return out;
+}
 
 export class YouTube extends EventTarget {
-  items = []; queue = []; pos = -1; state = 'idle'; token = null; player = null; want = false; bad = new Set();
+  accounts = []; queue = []; pos = -1; state = 'idle'; player = null; want = false; bad = new Set();
   #say(t, d) { this.dispatchEvent(new CustomEvent(t, { detail: d })); }
+  /** Likes from every linked account, each video once. */
+  get items() { const seen = new Set(); return this.accounts.flatMap(a => a.likes).filter(v => !seen.has(v.id) && seen.add(v.id)); }
 
   async restore() { // YouTube's rules: saved account data must be refreshed or deleted within 30 days
-    const c = await store.get('kv', 'yt'); if (!c) return;
-    if (Date.now() - c.at > MONTH) await store.del('kv', 'yt'); else { this.items = c.items; this.at = c.at; }
+    const old = await store.get('kv', 'yt'); if (old) { if (Date.now() - old.at < MONTH) this.accounts = [{ id: 'first', name: 'My YouTube', at: old.at, likes: old.items, lists: [] }]; await store.del('kv', 'yt'); await this.#keep(); }
+    const c = await store.get('kv', 'yt-accounts'); if (!c) return; this.accounts = c; let changed = false; for (const a of c) if (Date.now() - a.at > MONTH && (a.likes.length || a.lists.length)) { a.likes = []; a.lists = []; changed = true; } if (changed) await this.#keep();
   }
-  async forget() {
-    await store.del('kv', 'yt'); if (this.token) try { google.accounts.oauth2.revoke(this.token); } catch { /* already signed out */ }
-    this.token = null; this.items = []; this.queue = []; this.pos = -1; this.at = null; this.stop();
-  }
-  async signIn(clientId) {
-    await script('https://accounts.google.com/gsi/client');
-    this.token = await new Promise((ok, no) => google.accounts.oauth2.initTokenClient({ client_id: clientId, scope: SCOPE,
-      callback: r => r.error ? no(new Error(r.error_description || r.error)) : ok(r.access_token), error_callback: e => no(new Error(e.type === 'popup_closed' ? 'The Google window was closed before you finished.' : e.message || e.type)) }).requestAccessToken());
-  }
-  async #api(path, params) {
-    const r = await fetch(API + path + '?' + new URLSearchParams(params), { headers: { Authorization: 'Bearer ' + this.token } }), j = await r.json().catch(() => ({}));
-    if (r.status === 401) { this.token = null; throw new Error('Your Google sign-in expired. Connect again.'); }
-    if (!r.ok) throw new Error(j.error?.message?.replace(/<[^>]+>/g, '') || 'YouTube answered with error ' + r.status); return j;
-  }
-  /** Fetch every liked video. Costs 1 quota unit per 50 songs, and the free daily allowance is 10,000 units. */
+  #keep() { return store.put('kv', 'yt-accounts', this.accounts); }
+  async forget(id) { this.accounts = this.accounts.filter(a => a.id !== id); await this.#keep(); this.queue = []; this.pos = -1; this.stop(); }
+  async #api(path, params) { return (await ask('youtube', API + path + '?' + new URLSearchParams(params))).json(); }
+  async #pages(path, params, each, max = 5000) { let page = '', n = 0; do { const j = await this.#api(path, { ...params, maxResults: 50, ...(page && { pageToken: page }) }); for (const x of j.items || []) { each(x); n++; } page = j.nextPageToken || ''; } while (page && n < max); }
+
+  /** Read the account you just signed in to: its name, likes and every playlist. One quota unit per 50 songs. */
   async sync(progress = () => {}) {
-    const out = []; let page = '';
-    do {
-      const j = await this.#api('videos', { part: 'snippet,contentDetails,status', myRating: 'like', maxResults: 50, ...(page && { pageToken: page }) });
-      for (const v of j.items || []) {
-        const s = v.snippet, topic = / - Topic$/.test(s.channelTitle), day = classify(s.title + ' ' + (s.tags || []).slice(0, 12).join(' '));
-        out.push({ id: v.id, title: s.title, by: s.channelTitle.replace(/ - Topic$/, ''), dur: secs(v.contentDetails?.duration), music: s.categoryId === '10' || topic || !!day,
-          // "Topic" channels hold label audio over one still picture, so the video part uses almost no data.
-          audio: topic ? 2 : /\b(audio|jukebox|lyrical|lyrics?)\b/i.test(s.title) ? 1 : 0, day: day?.day ?? null, opening: OPENING.test(s.title), ok: v.status?.embeddable !== false });
-      }
-      page = j.nextPageToken || ''; progress(out.length);
-    } while (page && out.length < 2000);
-    this.items = out; this.at = Date.now(); await store.put('kv', 'yt', { at: this.at, items: out }); return out;
+    const me = (await this.#api('channels', { part: 'snippet', mine: true })).items?.[0]; if (!me) throw new Error('That Google account has no YouTube channel, so it has no playlists to read.');
+    const likes = [], lists = [];
+    await this.#pages('videos', { part: 'snippet,contentDetails,status', myRating: 'like' }, v => {
+      const s = v.snippet, topic = / - Topic$/.test(s.channelTitle), day = classify(s.title + ' ' + (s.tags || []).slice(0, 12).join(' '));
+      likes.push({ id: v.id, title: s.title, by: label(s.channelTitle), dur: secs(v.contentDetails?.duration), music: s.categoryId === '10' || topic || !!day,
+        // "Topic" channels hold label audio over one still picture, so the video part uses almost no data.
+        audio: topic ? 2 : /\b(audio|jukebox|lyrical|lyrics?)\b/i.test(s.title) ? 1 : 0, day: day?.day ?? null, opening: OPENING.test(s.title), ok: v.status?.embeddable !== false }); if (likes.length % 50 === 0) progress(`Read ${likes.length} likes`);
+    }, 2000);
+    await this.#pages('playlists', { part: 'snippet,contentDetails', mine: true }, p => lists.push({ id: p.id, title: p.snippet.title, n: p.contentDetails?.itemCount || 0, items: [] }));
+    let at = 0, done = 0; await Promise.all([1, 2, 3, 4].map(async () => { while (at < lists.length) { const l = lists[at++]; try { await this.#pages('playlistItems', { part: 'snippet', playlistId: l.id }, x => { const s = x.snippet; if (s.resourceId?.videoId && !/^(Deleted|Private) video$/.test(s.title)) l.items.push({ id: s.resourceId.videoId, title: s.title, by: label(s.videoOwnerChannelTitle), ok: true }); }); } catch (e) { if (e.kind) throw e; l.failed = true; } progress(`Read ${++done} of ${lists.length} playlists`); } }));
+    const a = { id: me.id, name: me.snippet.title, pic: me.snippet.thumbnails?.default?.url || '', at: Date.now(), likes, lists: lists.filter(l => l.items.length) }; this.accounts = [...this.accounts.filter(x => x.id !== a.id && x.id !== 'first'), a]; await this.#keep(); return a;
   }
   /** Build a play order. which: 'morning' | 'likes' | 0-6 for one weekday | a test such as isOld. */
   list(which, today, audioFirst) {

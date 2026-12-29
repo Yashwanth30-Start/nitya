@@ -24,6 +24,8 @@ const run = (store, mode, fn) => new Promise((ok, no) => {
 export const get = (s, k) => db ? run(s, 'readonly', o => o.get(k)) : Promise.resolve(mem[s].get(k));
 export const all = s => db ? run(s, 'readonly', o => o.getAll()) : Promise.resolve([...mem[s].values()]);
 export const put = (s, k, v) => db ? run(s, 'readwrite', o => o.put(v, k)) : Promise.resolve(void mem[s].set(k, v));
+/** Many at once, in one transaction. Two thousand separate writes would take minutes on a phone. */
+export const putMany = (s, l) => db ? run(s, 'readwrite', o => { for (const [k, v] of l) o.put(v, k); }) : Promise.resolve(l.forEach(([k, v]) => mem[s].set(k, v)));
 export const del = (s, k) => db ? run(s, 'readwrite', o => o.delete(k)) : Promise.resolve(void mem[s].delete(k));
 export const usage = async () => { try { return await navigator.storage.estimate(); } catch { return null; } };
 export const persistent = () => !!db;
