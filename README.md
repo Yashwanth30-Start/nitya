@@ -1,62 +1,72 @@
 # Nitya
 
-A music player that follows your week: opening song first, then the songs for today's deity.
-It is plain HTML, CSS and JavaScript. No build step, no framework, no server, no account.
+A plain music player for your own songs, made for old songs and an iPhone. Songs live on the phone, so they play with no signal and with the screen locked.
+
+- App: `https://yashwanth30-start.github.io/nitya/`
+- Song finder, for a computer: `https://yashwanth30-start.github.io/nitya/finder.html`
+
+## Put it on an iPhone
+
+1. Open the app address in Safari. Tap Share, then **Add to Home Screen**.
+2. Open Nitya from its new icon. **Do this before adding songs.** An iPhone keeps a Safari tab's songs apart from the installed app's.
+3. Tap **+** and choose songs, or a pack from the song finder, in the Files app.
+
+Apple Music downloads cannot be added. They are copy-protected.
+
+## Bring songs from a computer
+
+Open the song finder in Chrome or Edge and choose a folder or a whole drive. It:
+
+1. reads every song's tags and length, and skips system folders, ringtones and voice notes
+2. groups copies of the same song and keeps the best one (lossless, then highest bitrate)
+3. ticks the old songs: released before 2000, or by a singer or composer of that time
+4. packs the ticked songs into a `.zip` the phone app opens in one go
+
+Nothing is uploaded and nothing on the drive is changed.
+
+**Save space** turns files above about 165 kbps into 128 kbps MP3. A recording whose two channels are identical, as most songs before about 1970 are, becomes one channel at 80 kbps. The second channel was only a copy.
 
 ## What plays where
 
-| Source | Screen off / other apps | Equalizer | Needs |
+| Source | Screen locked | Equalizer | After a call |
 |---|---|---|---|
-| Your own audio files | Yes | Yes | Files on the phone (MP3, M4A, FLAC, OGG, Opus, WAV) |
-| YouTube likes and playlists | No, the player must be on screen | No | A web address, plus a free Google client ID for likes |
+| Your files on iPhone | Yes, in lock-screen mode (on by default) | No | Resumes, or press play |
+| Your files on a computer | Yes | Yes | Resumes |
+| YouTube | No, YouTube must stay on screen | No | Resumes on screen |
 
-YouTube's developer policy bans background players and bans separating audio from video.
-Only YouTube Premium or YouTube Music Premium unlocks those.
+Weekdays (Monday Shiva, Friday Durga and so on) appear in the YouTube screen once your account is linked. The rules are in `src/days.js`.
 
-## Put it online (GitHub Pages, free)
+## Link YouTube (about ten minutes, once)
 
-A phone will only install an app that comes from an `https://` address.
+1. In [Google Cloud](https://console.cloud.google.com/apis/library/youtube.googleapis.com), make a project and enable **YouTube Data API v3**.
+2. Set up the consent screen as **External** and add your own Gmail as a test user.
+3. Create an OAuth client ID of type **Web application**. Authorised JavaScript origin: `https://yashwanth30-start.github.io`, with no `/nitya` and no slash at the end.
+4. Paste the client ID in the app's YouTube screen. A client ID is not a password. Never put a client *secret* in this repository.
 
-1. Put everything in this folder in a GitHub repository, with `index.html` at the top level. On a free GitHub account the repository must be **public** for Pages to work (Settings, General, Danger Zone, Change visibility). Public means the code is visible. Your songs and client ID are not in it.
-2. In the repository: Settings, Pages, Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save.
-3. After a minute or two it is live at `https://YOUR-NAME.github.io/REPO-NAME/`.
-4. Android: open it in Chrome, menu, "Add to Home screen", Install. iPhone: Safari, Share, "Add to Home Screen".
+## Files
 
-Your songs are never uploaded. They stay in the browser storage of the device you add them on.
-That also means each device needs its own copy, and clearing site data deletes them, so keep the originals.
+| File | Job |
+|---|---|
+| `index.html`, `src/app.js` | The player: state, buttons, screens |
+| `finder.html`, `src/finder.js` | The song finder |
+| `src/library.js` | Song rules: old or not, which copy is best, what is a duplicate |
+| `src/engine.js` | All sound: equalizer, crossfade, calls, and the iPhone workarounds |
+| `src/shrink.js`, `src/shrink-worker.js` | Makes songs smaller, on background threads |
+| `src/pack.js` | Writes and reads the `.zip` packs |
+| `src/store.js` | Saves songs and settings on the device (IndexedDB) |
+| `src/tags.js` | Reads title, singer, year, cover and lyrics from files |
+| `src/youtube.js`, `src/days.js` | YouTube likes and the weekday rules |
+| `src/halo.js`, `src/dom.js` | Visualizer, and small page helpers |
+| `sw.js` | Lets the app open with no signal |
 
-## Connect your YouTube likes (once, about ten minutes)
+## Changing it
 
-1. Google Cloud Console: create a project, then enable **YouTube Data API v3**.
-2. Consent screen: External. Add your own Gmail under Test users.
-3. Credentials: Create OAuth client ID, type Web application. Authorized JavaScript origin: `https://YOUR-NAME.github.io` (no slash, no folder name).
-4. In the app: YouTube, paste the client ID, Connect. Google warns that the app is unverified. That is expected, because it is yours.
+There is no build step. Edit a file, raise `VERSION` in `sw.js`, and push to `main`. GitHub Pages updates in a minute or two.
 
-The client ID is not a secret. If you ever get a client *secret*, this app does not need it: do not paste or commit it.
-
-## How the code is organised
-
-| File | Job | Why it is separate |
-|---|---|---|
-| `js/days.js` | Weekday rules, EQ presets | Pure data. Change what Monday means without touching logic |
-| `js/store.js` | Saves songs and settings (IndexedDB) | Storage can be swapped later without changing the player |
-| `js/tags.js` | Reads title, artist, cover, lyrics from files | Each format has its own layout |
-| `js/engine.js` | Sound: EQ, crossfade, call handling | The hard part, kept away from buttons |
-| `js/halo.js` | Visualizer | Decoration. If it breaks, music still plays |
-| `js/youtube.js` | YouTube sign-in and on-screen player | Different rules from your own files |
-| `js/app.js` | Connects buttons, queue and panels to the rest | The only file that knows about all the others |
-| `sw.js` | Opens the app with no signal | The browser needs it as its own file |
-
-**The idea worth learning:** `engine.js` tracks two things separately, what you *want* (`want`) and what is *happening* (`el.paused`).
-When you want music and it has stopped, something interrupted you, so resume. When you pressed pause, do nothing.
-One yes/no flag cannot tell those two apart. This is the same gap as "installed" versus "accepted" on an inspection log.
-
-## Common mistakes
-
-- **Opening `index.html` by double-click.** Browsers block modules on `file://`. Run `python3 -m http.server` in this folder and open `http://localhost:8000`.
-- **Editing a file and the phone still shows the old one.** Raise `VERSION` in `sw.js`.
-- **Google says "origin mismatch".** The origin in step 3 has a slash or folder name in it.
+- **Forgot to raise `VERSION`?** Phones may keep the old files for one more visit.
+- **Opened `index.html` by double-clicking?** Modules need a web address. Run `python3 -m http.server` and open `http://localhost:8000`.
+- **Cleared Safari's website data, or deleted the app icon?** The songs go with it. Keep your originals.
 
 ## Credits
 
-Cover art, icon and the eight sample instrumentals were made for this app. Typeface: Anek Telugu by Ek Type (SIL Open Font License).
+Typeface: Anek Telugu and Latin by Ek Type (SIL Open Font License). MP3 encoder: [lamejs](https://www.npmjs.com/package/@breezystack/lamejs), a JavaScript port of [LAME](https://lame.sourceforge.io), LGPL 3.0, unmodified in `src/vendor/`.

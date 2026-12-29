@@ -5,8 +5,24 @@
 // Two decks exist so one song can fade out while the next fades in.
 //
 // PLAIN MODE skips all of that and plays straight from an <audio> element.
-// WHY: iPhones suspend the Web Audio path when the screen locks, but keep a plain <audio> element going.
-import { BANDS } from './days.js';
+// WHY: iPhones can suspend the Web Audio path when the screen locks, but keep a plain <audio> element going.
+//
+// THREE IPHONE TRAPS this file works around, all in plain mode:
+//   1. When a song reaches its natural end, iOS can close the audio session, and a locked phone may not reopen it.
+//      So the element loops (it never "ends") and we switch songs a quarter second before the finish.
+//   2. A reopened home-screen app can "play" with no sound (WebKit bug 295518). Attaching the file again fixes it.
+//   3. Pausing between two songs also risks the session, so the next file replaces the current one without a pause.
+export const BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+export const PRESETS = {
+  'Flat':          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  'Car cabin':     [3, 2, 0, -2.5, -2, 0, 2, 3, 2.5, 1.5],
+  'Voice forward': [-4, -3, -1.5, 0, 2, 4, 4, 2.5, 0.5, -1],
+  'Bright':        [-2, -1, 0, 0, -1, 0, 1.5, 3.5, 5, 5],
+  'Drums':         [5, 6, 4, 1, -1.5, -1, 1, 2.5, 1.5, 0],
+  'Old recording': [-9, -5, 0, 2, 2.5, 3, 3, 0.5, -4, -8],
+  'Phone speaker': [-10, -8, -3, 2, 3, 2, 2.5, 3, 1, -1],
+  'Late night':    [-5, -4, -2, 0, 1, 2, 1, 0, -2, -3],
+};
 
 const db2lin = d => 10 ** (d / 20);
 const silent = p => p?.catch?.(() => {});
@@ -17,6 +33,7 @@ export class Engine extends EventTarget {
     this.urlFor = urlFor;              // async (track) => blob: URL
     this.ctx = null; this.studio = false;
     this.decks = [this.#deck()]; this.i = 0;
+    this.loopOne = false;              // repeat-one: let the element loop by itself
     this.want = false;                 // what the LISTENER wants. The core of "resume after a call".
     this.cut = null;                   // {at, unplugged} while something else has taken the audio away
     this.s = { volume: .9, speed: 1, eq: Array(10).fill(0), eqOn: true, leveler: false, even: true, crossfade: 0, autoResume: true };
@@ -34,7 +51,12 @@ export class Engine extends EventTarget {
     const el = new Audio(); el.preload = 'auto'; el.preservesPitch = true;
     const d = { el, track: null, fade: null, trim: null };
     const mine = () => this.deck === d;
-    el.addEventListener('timeupdate', () => { if (mine()) { this.#say('time'); this.#maybeCrossfade(); } });
+    el.loop = !this.studio; let was = 0;
+    el.addEventListener('timeupdate', () => {
+      if (!mine()) return; const t = el.currentTime, n = el.duration, wrapped = el.loop && was > n - 2 && t < 1 && n > 4; was = t; this.#say('time'); this.#maybeCrossfade();
+      if (el.loop && this.want && !this.loopOne && !d.loading && !el.paused && n > 4 && (wrapped || n - t < .3)) { was = 0; this.#say('ended'); }
+      else if (wrapped && this.loopOne) this.#say('looped');
+    });
     el.addEventListener('loadedmetadata', () => mine() && this.#say('meta'));
     el.addEventListener('playing', () => { if (mine()) { if (this.want) this.cut = null; else { el.pause(); return; } this.#say('state'); } });
     el.addEventListener('ended', () => mine() && this.want && this.#say('ended'));
@@ -112,7 +134,7 @@ export class Engine extends EventTarget {
     const ready = spare && spare.track?.id === track.id && at === 0; let d = old;
     try {
       if (spare && (ready || fade)) { if (!ready) await this.#cue(spare, track, at); d = spare; }
-      else { old.loading = true; old.el.pause(); await this.#cue(old, track, at); }
+      else { old.loading = true; if (this.studio || !play) old.el.pause(); await this.#cue(old, track, at); }
     } catch (e) { d.loading = old.loading = false; this.#say('fail', track); return; }
     if (this.token !== token) return;                        // a newer tap won
     if (d !== old) { this.i = 1 - this.i; }
@@ -125,12 +147,21 @@ export class Engine extends EventTarget {
       } else { d.fade.gain.setValueAtTime(1, t); if (d !== old) { old.el.pause(); old.track = null; } }
     }
     this.fading = false; this.#say('track', track);
-    if (play && this.want) await this.#go(d);
+    if (play && this.want) { this.started = true; await this.#go(d); }
     this.#say('state');
   }
   async #go(d = this.deck) {
-    try { if (this.studio && this.ctx.state !== 'running') await Promise.race([this.ctx.resume(), new Promise(r => setTimeout(r, 400))]); await d.el.play(); }
+    const as = navigator.audioSession; if (as && as.type !== 'playback') try { as.type = 'playback'; } catch { /* older Safari */ }
+    try { if (this.studio && this.ctx.state !== 'running') await Promise.race([this.ctx.resume(), new Promise(r => setTimeout(r, 400))]); await d.el.play(); this.#checkMoving(d); }
     catch (e) { if (e.name === 'NotAllowedError' && !this.cut) { this.want = false; this.#say('blocked'); } else if (e.name === 'NotSupportedError') this.#say('fail', d.track); }
+  }
+  /** Trap 2: play() said yes, but is the clock moving? If not, attach the file again and retry once. */
+  #checkMoving(d) {
+    if (this.studio) return; const t0 = d.el.currentTime, tr = d.track; clearTimeout(this.mv);
+    this.mv = setTimeout(async () => {
+      if (this.deck !== d || d.track !== tr || !this.want || d.el.paused || d.el.currentTime !== t0 || d.retried === tr) return;
+      d.retried = tr; try { await this.#cue(d, tr, t0); await d.el.play(); } catch { d.loading = false; }
+    }, 1600);
   }
   /** Load the next song early, so the change needs no disk read while the phone is asleep. */
   async prepare(track) {
@@ -143,7 +174,9 @@ export class Engine extends EventTarget {
     if (left < 25 && this.want) this.#say('soon');
     if (this.studio && x > 0 && this.want && !this.fading && left <= x && left > .3 && this.duration > x * 3) { this.fading = true; this.#say('crossfade', Math.max(.5, left - .15)); }
   }
-  async play() { if (!this.track) return; this.want = true; this.cut = null; silent(this.studio && this.ctx.resume()); if (this.el.ended) this.el.currentTime = 0; await this.#go(); this.#say('state'); }
+  async play() { if (!this.track) return; this.want = true; this.cut = null; silent(this.studio && this.ctx.resume()); if (this.el.ended) this.el.currentTime = 0;
+    if (!this.studio && !this.started) { const t = this.time; await this.#cue(this.deck, this.track, t); } // first play since the app opened: trap 2
+    this.started = true; await this.#go(); this.#say('state'); }
   pause() { this.want = false; this.cut = null; this.token = null; for (const d of this.decks) if (!d.el.paused) d.el.pause(); this.#say('state'); }
   seek(t) { if (!this.track) return; this.el.currentTime = Math.min(Math.max(0, t), Math.max(0, this.duration - .25)); this.fading = false; this.#say('time'); }
   /** Lower the sound over a few seconds, then pause. Used by the sleep timer. */

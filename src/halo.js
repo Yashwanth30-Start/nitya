@@ -44,7 +44,7 @@ export class Halo {
     }
   }
   bars(x, w, h, v) {
-    const n = v.length, g = w / (n * 2); x.fillStyle = 'rgba(255,240,215,.62)';
-    for (let i = 0; i < n; i++) { const l = 3 + v[i] * h * .5; for (const s of [-1, 1]) x.fillRect(w / 2 + (s > 0 ? i * g : -(i + 1) * g) + g * .2, h - l, g * .6, l); }
+    const n = v.length, g = w / (n * 2); x.fillStyle = 'rgba(255,255,255,.17)';
+    for (let i = 0; i < n; i++) { const l = 2 + v[i] * h * .4; for (const s of [-1, 1]) x.fillRect(w / 2 + (s > 0 ? i * g : -(i + 1) * g) + g * .2, h - l, g * .6, l); }
   }
 }

@@ -48,11 +48,11 @@ export class YouTube extends EventTarget {
     } while (page && out.length < 2000);
     this.items = out; this.at = Date.now(); await store.put('kv', 'yt', { at: this.at, items: out }); return out;
   }
-  /** Build a play order. which: 'morning' | 'likes' | 0-6 for one weekday. */
+  /** Build a play order. which: 'morning' | 'likes' | 0-6 for one weekday | a test such as isOld. */
   list(which, today, audioFirst) {
     let l = this.items.filter(v => v.music && v.ok && !this.bad.has(v.id));
     if (which === 'morning') { const o = l.filter(v => v.opening).sort((a, b) => b.audio - a.audio).slice(0, 1); l = [...o, ...this.#sort(l.filter(v => v.day === today && v.id !== o[0]?.id), audioFirst)]; }
-    else l = this.#sort(typeof which === 'number' ? l.filter(v => v.day === which) : l, audioFirst);
+    else l = this.#sort(typeof which === 'number' ? l.filter(v => v.day === which) : typeof which === 'function' ? l.filter(which) : l, audioFirst);
     return l;
   }
   #sort(l, a) { return a ? [...l].sort((x, y) => y.audio - x.audio) : l; }

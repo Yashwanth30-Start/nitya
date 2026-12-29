@@ -1,4 +1,4 @@
-// days.js: the weekday routine, expressed as data and rules.
+// days.js: the weekday routine for YouTube likes, expressed as data and rules. The app uses it only after YouTube is linked.
 // WHY A FILE OF ITS OWN: a recommender guesses. A rule does not. "Monday = Shiva"
 // is something you decide once, so it lives here as plain data you can read and edit.
 
@@ -20,8 +20,6 @@ export const DAYS = [
   { key: 'sat', en: 'Saturday',  te: 'శనివారం',    deity: 'Venkateswara, Rama', ground: '#1f438f', deep: '#081633',
     words: 'venkateswara, venkateshwara, venkatesa, venkatesha, govinda, balaji, srinivasa, tirumala, tirupati, suprabhatam, annamayya, annamacharya, narayana, vishnu, sri rama, srirama, ramayanam, bhadrachalam, వేంకటేశ, వెంకటేశ, గోవింద, శ్రీనివాస, తిరుమల, సుప్రభాతం, అన్నమయ్య, విష్ణు, శ్రీ రామ, వేంకటేశ్వర, गोविन्द, विष्णु' },
 ];
-export const BELL = { key: 'bell', ground: '#0c4f5a', deep: '#03191e' };
-
 // Real names that contain deity words. Without this list "Music: Devi Sri Prasad"
 // would file every one of that composer's film songs under Friday.
 const NAMES = ['devi sri prasad', 'shankar mahadevan', 'shankar ehsaan loy', 'ganesh acharya', 'sai dharam tej', 'sai pallavi',
@@ -51,27 +49,3 @@ export function classify(text, days = DAYS) {
   });
   return best && { day: best.day, word: best.word };
 }
-
-export const BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
-export const PRESETS = {
-  'Flat':          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  'Car cabin':     [3, 2, 0, -2.5, -2, 0, 2, 3, 2.5, 1.5],
-  'Voice forward': [-4, -3, -1.5, 0, 2, 4, 4, 2.5, 0.5, -1],
-  'Temple bells':  [-2, -1, 0, 0, -1, 0, 1.5, 3.5, 5, 5],
-  'Drums':         [5, 6, 4, 1, -1.5, -1, 1, 2.5, 1.5, 0],
-  'Old recording': [-9, -5, 0, 2, 2.5, 3, 3, 0.5, -4, -8],
-  'Phone speaker': [-10, -8, -3, 2, 3, 2, 2.5, 3, 1, -1],
-  'Late night':    [-5, -4, -2, 0, 1, 2, 1, 0, -2, -3],
-};
-
-// Instrumentals made for this app, so the player works before you add your own files.
-export const SAMPLES = [
-  { id: 's-bell', file: 'bell', title: 'Temple bell at dawn', day: null, opening: true },
-  { id: 's-mon', file: 'mon', title: 'Slow strings over tanpura', day: 1 },
-  { id: 's-tue', file: 'tue', title: 'Marching drums', day: 2 },
-  { id: 's-wed', file: 'wed', title: 'Eight-beat hand drum', day: 3 },
-  { id: 's-thu', file: 'thu', title: 'Evening lamp', day: 4 },
-  { id: 's-fri', file: 'fri', title: 'Lotus pond', day: 5 },
-  { id: 's-sat', file: 'sat', title: 'Conch and cymbals', day: 6 },
-  { id: 's-sun', file: 'sun', title: 'Sunrise flute', day: 0 },
-];

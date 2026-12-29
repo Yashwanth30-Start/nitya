@@ -1,11 +1,11 @@
 {
-  "name": "Nitya", "short_name": "Nitya", "description": "A devotional music player that follows the days of the week.",
-  "id": "./", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#360a02", "theme_color": "#360a02",
+  "name": "Nitya", "short_name": "Nitya", "description": "A plain music player for your own songs.",
+  "id": "./", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#34566e", "theme_color": "#34566e",
   "categories": ["music"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
-  "shortcuts": [{ "name": "Start today", "url": "./?go=today", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }]
+  "shortcuts": [{ "name": "Play old songs", "url": "./?go=old", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }]
 }

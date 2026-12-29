@@ -1,9 +1,9 @@
 // sw.js: makes the app open with no signal (parking garage, job site, dead zone).
 // Change VERSION whenever you edit a file, so phones fetch the new copy.
-const VERSION = 'nitya-1';
-const SHELL = ['./', 'css/app.css', 'manifest.webmanifest', ...['app', 'days', 'engine', 'halo', 'store', 'tags', 'youtube'].map(f => `js/${f}.js`),
-  ...['bell', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map(f => `art/${f}.jpg`), 'icons/icon-96.png', 'icons/icon-192.png', 'fonts/anek-latin.woff2', 'fonts/anek-telugu.woff2'];
-self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
+const VERSION = 'nitya-2';
+const SHELL = ['./', 'manifest.webmanifest', 'src/app.css', 'src/vendor/lamejs.js', ...['app', 'days', 'dom', 'engine', 'halo', 'library', 'pack', 'shrink', 'shrink-worker', 'store', 'tags', 'youtube'].map(f => `src/${f}.js`),
+  ...['radio', 'cassette', 'vinyl', 'horn'].map(f => `art/${f}.jpg`), 'icons/icon-96.png', 'icons/icon-192.png', 'fonts/anek-latin.woff2', 'fonts/anek-telugu.woff2'];
+self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== VERSION).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url), font = /^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);

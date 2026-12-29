@@ -120,7 +120,7 @@ async function wav(f, out) {
 }
 
 // Strip download-site junk such as "[SiteName.com] 03 - Song_Name 320kbps".
-export const tidy = s => String(s || '').replace(/[[(]?\s*(?:www\.)?[\w-]+\.(?:com|info|co|in|net|org|pro|me|cc|se|to|top|xyz)\b\s*[\])]?/gi, ' ').replace(/\b\d{2,3}\s*kbps\b/gi, ' ')
+export const tidy = s => String(s || '').replace(/[[(]?\s*(?:www\.)?[\w-]+\.(?:com|info|co|in|net|org|pro|me|cc|se|to|top|xyz)\b\s*[\])]?/gi, ' ').replace(/\b\d{2,3}\s*kbps\b/gi, ' ').replace(/\(\s*\)|\[\s*\]/g, ' ')
   .replace(/_+/g, ' ').replace(/\s{2,}/g, ' ').replace(/^[\s\-–.]+|[\s\-–]+$/g, '').trim();
 
 export async function readTags(file, name = file.name || '') {
@@ -136,7 +136,7 @@ export async function readTags(file, name = file.name || '') {
     else if (sig === 'RIFF') await wav(file, out);
     if (!out.title && file.size > 128) {
       const t = await bytes(file, file.size - 128, file.size);
-      if (str(t, 0, 3) === 'TAG') { const g = (a, b) => trim(legacy(t.subarray(a, b))); out.title = g(3, 33); out.artist ||= g(33, 63); out.album ||= g(63, 93); }
+      if (str(t, 0, 3) === 'TAG') { const g = (a, b) => trim(legacy(t.subarray(a, b))); out.title = g(3, 33); out.artist ||= g(33, 63); out.album ||= g(63, 93); out.year ||= g(93, 97); }
     }
   } catch (e) { console.warn('Could not read tags for', name, e); }
   const base = tidy(name.replace(/\.[^.]+$/, '')).replace(/^\d{1,3}[\s.\-–)]+/, '');

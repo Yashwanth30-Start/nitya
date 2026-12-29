@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nitya</title>
-<meta name="claude:search" content="Nitya is a devotional music player that follows the days of the week. A person adds their own audio files, and one button plays an opening song and then the songs for today's deity. Glass panels, arched cover art in a sideways carousel, a flame-like visualizer, a 10-band equalizer, queue, playlists, lyrics and a sleep timer. Also called a bhajan player, MP3 player, or morning prayer playlist.">
-<meta name="description" content="A devotional music player that follows the days of the week.">
+<meta name="claude:search" content="Nitya is a music player for your own song files, made for old songs and an iPhone. Songs live on the device and play with the screen locked. One tap shuffles old songs, liked songs or a playlist. Cover carousel, queue, equalizer, lyrics, sleep timer, storage saver and a song finder that picks the best copy of each song on a computer. Also called an MP3 player or offline music app.">
+<meta name="description" content="A plain music player for your own songs. Old songs in one tap, and they keep playing with the screen locked.">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#360a02">
+<meta name="theme-color" content="#34566e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Nitya">
@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preload" href="fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="src/app.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -34,7 +34,8 @@
   <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M5.5 4.500h13c1.1 0 2 .9 2 2v8c0 1.1-.9 2-2 2H12l-4.5 3.500v-3.500h-2c-1.1 0-2-.9-2-2v-8c0-1.1.9-2 2-2zM7.5 8.800h9M7.5 12.200h5.5"/></symbol>
   <symbol id="i-yt" viewBox="0 0 24 24"><path d="M5.5 5.500h13c1.4 0 2.5 1.1 2.5 2.500v8c0 1.4-1.1 2.5-2.5 2.500h-13C4.1 18.5 3 17.4 3 16V8c0-1.4 1.1-2.5 2.5-2.500z"/><path d="M10 8.900v6.200l5.2-3.100z" fill="currentColor"/></symbol>
   <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-  <symbol id="i-week" viewBox="0 0 24 24"><path d="M5 5.500h14c.8 0 1.5.7 1.5 1.500v12c0 .8-.7 1.5-1.5 1.500H5c-.8 0-1.5-.7-1.5-1.500V7c0-.8.7-1.5 1.5-1.500zM3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17.500 7H20M4 17h2.500M11 17h9"/><circle cx="15.200" cy="7" r="2.300"/><circle cx="8.800" cy="17" r="2.300"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.800" cy="10.800" r="6.300"/><path d="M15.500 15.500 20 20"/></symbol>
   <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.500a8 8 0 0 1 0 11"/></symbol>
   <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
@@ -44,20 +45,19 @@
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
 </defs></svg>
 
-<div class="ground" aria-hidden="true"><i></i><i></i></div>
 <div id="app">
   <header class="top">
     <h1 class="brand"><img src="icons/icon-96.png" alt="" width="34" height="34">Nitya</h1>
-    <nav class="week" id="week" aria-label="Days of the week"></nav>
+    <nav class="chips" id="sources" aria-label="What to play"></nav>
     <div class="tools">
-      <button class="ib word" id="b-add"><svg><use href="#i-add"/></svg><span>Add music</span></button>
-      <button class="ib tab" data-panel="week" aria-label="Weekday plan and settings"><svg><use href="#i-week"/></svg></button>
+      <button class="ib word" id="b-add"><svg><use href="#i-add"/></svg><span>Add songs</span></button>
+      <button class="ib tab" data-panel="settings" aria-label="Settings and storage"><svg><use href="#i-settings"/></svg></button>
       <claude-share></claude-share>
     </div>
   </header>
 
   <main class="stage" id="stage">
-    <div class="today"><div><h2 id="day-name"></h2><p id="day-plan"></p></div><button class="go" id="b-start"></button></div>
+    <div class="today" id="home" hidden><div><h2 id="src-name"></h2><p id="src-note"></p></div><button class="go" id="b-start"><svg aria-hidden="true"><use href="#i-play"/></svg>Play</button></div>
     <div class="shrine" id="shrine"><canvas id="halo" aria-hidden="true"></canvas><ul class="flow" id="flow" tabindex="0" aria-label="Queue covers. Left and right arrows browse, Enter plays."></ul></div>
   </main>
 
@@ -97,7 +97,7 @@
 <div class="drop" id="drop" hidden><p>Drop songs or folders to add them</p></div>
 <dialog id="dlg" class="glass"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<input type="file" id="files" multiple hidden accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.oga,.opus,.wav,.webm,.wma,.lrc">
-<script type="module" src="js/app.js"></script>
+<input type="file" id="files" multiple hidden accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.oga,.opus,.wav,.webm,.lrc,.zip,application/zip">
+<script type="module" src="src/app.js"></script>
 </body>
 </html>
