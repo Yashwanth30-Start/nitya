@@ -192,7 +192,7 @@ keys(); eng.addEventListener('state', () => { if (IOS && eng.playing) keys(); })
 
 // ---- Painting -------------------------------------------------------------------------------
 const BACKS = { // name, ground, deep, then the waves: shadow, cloth, lit side
-  apricot: ['Apricot', '#ffa552', '#e8752a', '#f6812f', '#ffa959', '#ffdfbf'], marigold: ['Marigold', '#ffb93d', '#ee8a1f', '#f9a024', '#ffbd49', '#ffe6ae'], coral: ['Coral', '#ff9a73', '#e4603f', '#f87c55', '#ffa07c', '#ffd9c8'], ember: ['Ember', '#7a2c10', '#3a1005', '#52190a', '#81300f', '#c2602a', 'dark'],
+  apricot: ['Apricot', '#ffa552', '#e8752a', '#f6812f', '#ffa959', '#ffdfbf'], marigold: ['Marigold', '#ffb93d', '#ee8a1f', '#f9a024', '#ffbd49', '#ffe6ae'], coral: ['Coral', '#ff9a73', '#e4603f', '#f87c55', '#ffa07c', '#ffd9c8'], ember: ['Ember', '#7a2c10', '#3a1005', '#52190a', '#7c2e0f', '#8c3c17', 'dark'],
 };
 let INK = '52,19,2';
 function paintBack() { const [, g, d, lo, mid, hi, dark] = BACKS[P.back] || BACKS.apricot, e = document.documentElement, r = e.style; r.setProperty('--ground', g); r.setProperty('--deep', d); if (dark) e.dataset.tone = 'dark'; else delete e.dataset.tone; INK = dark ? '255,233,207' : '52,19,2'; halo.ink = dark ? '255,214,170' : '255,250,240'; $('meta[name=theme-color]').content = g; scene.tone(lo, mid, hi); halo.draw(); drawWave(); }

@@ -144,6 +144,8 @@ dialog label{display:grid;gap:5px;margin:10px 0;font-size:15px;color:var(--soft)
 .bar2{position:sticky;bottom:-22px;margin:0 -22px -22px;padding:12px 22px 18px;background:var(--solid)}
 /* A short phone needs the whole screen for the cover, so the folders do not peek in below it */
 @media(max-height:700px) and (orientation:portrait){.hero{height:calc(100dvh - var(--dockh))}}
+/* When the first thing below is a link card, tuck it fully behind the player instead of letting 3px show */
+#job:empty+.slab{margin-top:28px}
 /* Dialogs sit on a dimmed page, so clear glass would turn grey. These are nearly solid. */
 #dlg{background:var(--solid)}#dlg a{color:inherit;font-weight:600}[tabindex="-1"]:focus{outline:none}.row .r{gap:6px}
 .opts button:has(small){padding-block:10px}

@@ -32,9 +32,9 @@ export class Scene {
     // leaves eight sines a frame instead of 65,000, which is what keeps a phone cool.
     const N = xyz.length / 3, L = W.length, sn = new Float32Array(N * L), cs = new Float32Array(N * L), st = new Float32Array(L), ct = new Float32Array(L); for (let n = 0; n < N; n++) W.forEach(([a, b], w) => { const q = xyz[n * 3] * a + xyz[n * 3 + 2] * b; sn[n * L + w] = Math.sin(q); cs[n * L + w] = Math.cos(q); });
     let t = 40; f.onUpdate = () => {
-      const c = f.camera, o = f.options, H = o.waveHeight * 3.7, [lo, mid, hi] = this.ink; c.ox = f.cameraPosition.x / o.zoom; c.oy = f.cameraPosition.y / o.zoom; c.oz = f.cameraPosition.z / o.zoom; for (const k of ['x', 'y', 'z']) if (c['t' + k] != null) c.position[k] += (c['t' + k] - c.position[k]) * .06; c.lookAt(f.cameraTarget); t += f.dt * o.waveSpeed; W.forEach(([, , v], w) => { st[w] = Math.sin(t * v); ct[w] = Math.cos(t * v); });
+      const c = f.camera, o = f.options, H = o.waveHeight * 3.7, [lo, mid, hi] = this.ink; c.ox = f.cameraPosition.x / o.zoom; c.oy = f.cameraPosition.y / o.zoom; c.oz = f.cameraPosition.z / o.zoom; for (const k of ['x', 'y', 'z']) if (c['t' + k] != null) c.position[k] += (c['t' + k] - c.position[k]) * .06; c.lookAt(f.cameraTarget); t += f.dt * o.waveSpeed; const deep = (15 + (this.pulse || 0) * 7) / o.waveHeight; W.forEach(([, , v], w) => { st[w] = Math.sin(t * v); ct[w] = Math.cos(t * v); });
       for (let n = 0, i = 0; n < N; n++, i += 3) {
-        let y = -10, dx = 0, dz = 0; for (let w = 0, k = n * L; w < L; w++, k++) { const a = W[w], h = a[3] * H, d = (cs[k] * ct[w] - sn[k] * st[w]) * h; y += (sn[k] * ct[w] + cs[k] * st[w]) * h; dx += d * a[0]; dz += d * a[1]; } xyz[i + 1] = y;
+        let y = -10, dx = 0, dz = 0; for (let w = 0, k = n * L; w < L; w++, k++) { const a = W[w], h = a[3] * H, d = (cs[k] * ct[w] - sn[k] * st[w]) * h; y += (sn[k] * ct[w] + cs[k] * st[w]) * h; dx += d * a[0]; dz += d * a[1]; } xyz[i + 1] = y; dx *= deep; dz *= deep; // paint the slope steeper than it is
         const lit = (dx * .8 + .5 - dz * .25) / Math.sqrt(dx * dx + 1 + dz * dz), k = clamp((lit + .12) / 1.15), u = k < .5 ? k * 2 : (k - .5) * 2, from = k < .5 ? lo : mid, to = k < .5 ? mid : hi, s = u * u * (3 - 2 * u); for (let j = 0; j < 3; j++) rgb[i + j] = from[j] + (to[j] - from[j]) * s;
       }
       p.needsUpdate = g.attributes.color.needsUpdate = true;
@@ -48,8 +48,9 @@ export class Scene {
   #frame = now => {
     this.raf = 0; if (document.hidden || !this.on) return; this.lenis?.raf(now); const f = this.fx;
     if (f && !this.held.size && now - this.last > 30) {
-      const dt = Math.min(100, now - this.last), v = this.level(); this.last = now; this.pulse = (this.pulse || 0) + ((v || 0) - (this.pulse || 0)) * .08; f.options.waveHeight = 13 + this.pulse * 16; // the surface rises with the song
-      f.dt = dt / 1000 * (v == null ? .55 : 1); const c = f.camera, p = this.p; f.cameraTarget.y = f.at.look.y - p * 46; f.cameraPosition.y = f.at.cam.y + p * 70; // scrolling lifts you above the water
+      const dt = Math.min(100, now - this.last), v = this.level(); this.last = now; this.pulse = (this.pulse || 0) + ((v || 0) - (this.pulse || 0)) * .08; f.options.waveHeight = 7; // kept low: taller, and one fold hides the next, which shows as a hard edge
+      f.dt = dt / 1000 * (.55 + this.pulse * .7); // so a loud song shows as quicker waves and deeper colour instead
+      const c = f.camera, p = this.p; f.cameraTarget.y = f.at.look.y - p * 46; f.cameraPosition.y = f.at.cam.y + p * 70; // scrolling lifts you above the water
       if (c.oy) { c.tx = c.ox + this.tilt.x * 90; c.ty = c.oy - this.tilt.y * 60; c.tz = c.oz - this.tilt.x * 40; } this.step();
     }
     this.raf = requestAnimationFrame(this.#frame);
