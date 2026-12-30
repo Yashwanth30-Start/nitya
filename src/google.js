@@ -10,18 +10,33 @@ export const SCOPE = {
 };
 export const home = () => location.origin + location.pathname.replace(/index\.html$/, ''); // must match the address registered at Google exactly
 const box = (s, k, v) => { try { if (v === undefined) return JSON.parse(s.getItem(k) || 'null'); v === null ? s.removeItem(k) : s.setItem(k, JSON.stringify(v)); } catch { return null; } };
-// The pass is kept only until the app is closed (sessionStorage). It opens your Drive, so it should not lie around.
-const passes = () => box(sessionStorage, 'nitya-pass') || {};
+// WHERE THE PASS IS KEPT. An iPhone closes a sleeping app within minutes, and with it everything in sessionStorage. That is why
+// the next song could not be fetched after reopening. So the look-only Drive pass stays on this device until its hour is over.
+// The passes that can move files (clean) or read YouTube still go when the app closes.
+const live = p => Object.fromEntries(Object.entries(p || {}).filter(([, v]) => v?.until > Date.now()));
+const passes = () => ({ ...live(box(localStorage, 'nitya-pass')), ...live(box(sessionStorage, 'nitya-pass')) });
+const keep = p => { const { drive, ...rest } = p; box(localStorage, 'nitya-pass', drive ? { drive } : null); box(sessionStorage, 'nitya-pass', rest); };
 
 export function token(kind) { const p = passes(), t = kind === 'drive' && !(p.drive?.until > Date.now()) ? p.clean : p[kind]; return t?.until > Date.now() ? t.token : null; }
 /** Do we hold a pass for exactly this permission? */
 export const has = kind => passes()[kind]?.until > Date.now();
-export function drop(kind) { const p = passes(); for (const k of kind === 'drive' ? ['drive', 'clean'] : [kind]) delete p[k]; box(sessionStorage, 'nitya-pass', p); }
+export function drop(kind) { const p = passes(); for (const k of kind === 'drive' ? ['drive', 'clean'] : [kind]) delete p[k]; keep(p); }
+/** Milliseconds until the pass runs out. */
+export const left = kind => Math.max(0, (passes()[kind]?.until || 0) - Date.now());
 /** Leave for Google. `then` is handed back when you return, so the app can carry on where it was. */
-export function signIn(kind, clientId, { hint, then = null, pick = false } = {}) {
-  const state = crypto.randomUUID(); box(localStorage, 'nitya-ask', { state, kind, then, at: Date.now() });
-  const q = new URLSearchParams({ client_id: clientId, redirect_uri: home(), response_type: 'token', scope: SCOPE[kind], state, ...(pick ? { prompt: 'select_account' } : {}), ...(hint ? { login_hint: hint } : {}) });
+export function signIn(kind, clientId, { hint, then = null, pick = false, quiet = false } = {}) {
+  const state = crypto.randomUUID(); box(localStorage, 'nitya-ask', { state, kind, then, quiet, at: Date.now() });
+  const q = new URLSearchParams({ client_id: clientId, redirect_uri: home(), response_type: 'token', scope: SCOPE[kind], state, ...(pick ? { prompt: 'select_account' } : quiet ? { prompt: 'none' } : {}), ...(hint ? { login_hint: hint } : {}) });
   location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q);
+}
+/** A new pass without a question. Google sends you straight back when you are still signed in there and said yes before.
+ *  It leaves the page for a second, so it is only done as the app opens. If Google ever fails to send you back, or says no,
+ *  this remembers it and stops trying, so it can never lock you out of the app. */
+export async function renew(clientId, hint) {
+  const was = box(localStorage, 'nitya-quiet'); if (was?.off > Date.now()) return false;
+  if (was?.gone) { box(localStorage, 'nitya-quiet', { off: Date.now() + 30 * 864e5 }); return false; } // left last time and never came back
+  try { await fetch('https://accounts.google.com/generate_204', { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout?.(1500) }); } catch { return false; } // no real signal: stay in the app
+  box(localStorage, 'nitya-quiet', { gone: Date.now() }); signIn('drive', clientId, { hint, quiet: true }); return true;
 }
 /** Call once at start. Returns null, or {kind, then, error}. */
 export function returned() {
@@ -30,9 +45,9 @@ export function returned() {
   const ask = box(localStorage, 'nitya-ask'); box(localStorage, 'nitya-ask', null);
   // `state` proves this answer belongs to a question WE asked. Without the check, a stranger's link could plant their account here.
   if (!ask || ask.state !== h.get('state') || Date.now() - ask.at > 15 * 60e3) return { error: 'That sign-in did not start in this window, so it was ignored. Open Nitya from its icon and try again.' };
-  const { kind, then } = ask; if (h.has('error')) return { kind, then, error: h.get('error') === 'access_denied' ? 'Google was not given permission. If it said access is blocked, add that Gmail under Test users.' : 'Google said: ' + h.get('error') };
+  const { kind, then } = ask; if (ask.quiet) { box(localStorage, 'nitya-quiet', h.has('error') ? { off: Date.now() + 12 * 36e5 } : null); if (h.has('error')) return { kind, then, quiet: true }; } if (h.has('error')) return { kind, then, error: h.get('error') === 'access_denied' ? 'Google was not given permission. If it said access is blocked, add that Gmail under Test users.' : 'Google said: ' + h.get('error') };
   if (!(h.get('scope') || SCOPE[kind]).split(' ').includes(SCOPE[kind])) return { kind, then, error: 'The box next to the permission was not ticked at Google. Link again and tick it.' };
-  const p = passes(); p[kind] = { token: h.get('access_token'), until: Date.now() + (+h.get('expires_in') || 3600) * 1000 - 60e3 }; box(sessionStorage, 'nitya-pass', p); return { kind, then };
+  const p = passes(); p[kind] = { token: h.get('access_token'), until: Date.now() + (+h.get('expires_in') || 3600) * 1000 - 60e3 }; keep(p); if (!ask.quiet) box(localStorage, 'nitya-quiet', null); return { kind, then, quiet: ask.quiet };
 }
 /** Tell Google to cancel the pass. */
 export function revoke(kind) { const t = token(kind); if (t) fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token=' + encodeURIComponent(t) }).catch(() => {}); drop(kind); }

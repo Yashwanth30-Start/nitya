@@ -2,7 +2,7 @@
 import { $, h, icon, plural, size, clock, toast } from './dom.js';
 import { CLIENT_ID } from './config.js';
 import * as google from './google.js';
-import { listSongs, lengthOf, toBin, isThere, musicFolder } from './drive.js';
+import { listSongs, lengthOf, toBin, isThere, musicFolder, whose } from './drive.js';
 import { small, onPhone, bytes } from './sync.js';
 import { findCopies } from './dupes.js';
 import * as store from './store.js';
@@ -17,7 +17,7 @@ export function cloud(app) {
   /** Go to Google. `then` says what to do on return. */
   async function link(kind, then, opt = {}) {
     if (app.PREVIEW) return toast('Google cannot be linked inside this preview. Open Nitya at its own web address.', 6000); if (app.IN_TAB && !opt.anyway) return inTab(() => link(kind, then, { ...opt, anyway: true }));
-    if (!clientId()) return setup(kind, then, opt); if (navigator.onLine === false) return toast('There is no connection right now.'); await app.leave(); /* leaving the page cancels unfinished writes, so wait for them */ google.signIn(kind, clientId(), { then, ...opt });
+    if (!clientId()) return setup(kind, then, opt); if (navigator.onLine === false) return toast('There is no connection right now.'); await app.leave(); /* leaving the page cancels unfinished writes, so wait for them */ google.signIn(kind, clientId(), { then, hint: kind !== 'youtube' && !opt.pick ? P.drive?.mail : '', ...opt });
   }
   const inTab = go => sheet('Add Nitya to your Home Screen first', h('p', { class: 'note' }, 'An iPhone keeps a Safari tab apart from the app on your Home Screen, so a link made here would not be there. Tap Share, then Add to Home Screen, and open Nitya from its icon.'), h('div', { class: 'btns' }, btn('OK', close(), { main: true }), btn('Link here anyway', close(go))));
   /** Google only answers apps that carry an ID. Whoever runs the app makes one, once, and it is free. */
@@ -42,7 +42,7 @@ export function cloud(app) {
     } catch (e) { toast('', 1); failed(e, 'drive', { go: 'drive', choose }); } finally { busy = false; }
   }
   async function adopt(files, root) {
-    const first = P.drive?.root !== root, r = await sync.merge(files, root); P.drive = { root, at: Date.now(), n: r.total }; app.save(); app.prune(); if (!app.eng.track) app.cueSrc(); app.refresh(); const away = [...tracks.values()].filter(t => !onPhone(t));
+    const first = P.drive?.root !== root, r = await sync.merge(files, root); P.drive = { root, at: Date.now(), n: r.total, mail: P.drive?.mail || await whose().catch(() => '') }; setTimeout(() => sync.names(), 4000); app.save(); app.prune(); if (!app.eng.track) app.cueSrc(); app.refresh(); const away = [...tracks.values()].filter(t => !onPhone(t));
     if (sync.job) return resume(); if (first && away.length) return saveSheet(away, 'your music', `Linked ${plural(r.total, 'song')}. They play from Drive while you are signed in. Save them and they play anywhere.`); toast(r.fresh || r.gone ? `${plural(r.fresh, 'new song')}${r.gone ? `, ${r.gone} removed` : ''}.` : 'Nothing new in Drive.', 5000);
   }
 
@@ -111,8 +111,11 @@ export function cloud(app) {
 
   /** Back from Google: carry on with whatever sent you there. */
   async function back(r) {
-    if (!r) return; if (r.error) return toast(r.error, 10000); const t = r.then || {}; if (r.kind === 'youtube') return app.ytView.read();
+    if (r?.kind === 'drive' && !r.error && google.token('drive') && P.drive && !P.drive.mail) whose().then(m => { if (P.drive) { P.drive.mail = m; app.save(); } }).catch(() => {}); if (google.token('drive')) setTimeout(() => sync.names(), 5000);
+    if (!r || r.quiet) { if (r && sync.job && google.token('drive')) resume(); return; } if (r.error) return toast(r.error, 10000); const t = r.then || {}; if (r.kind === 'youtube') return app.ytView.read();
     if (t.go === 'dupes') { D = null; app.openPanel('dupes', 'keep'); return scan(); } if (t.go === 'bin') { await openDupes(); return bin(); } if (t.go === 'drive') return drive(t); if (t.go === 'play') toast('Signed in. Tap play.', 5000); if (sync.job) resume();
   }
-  return { link, drive, saveSheet, resume, needDrive, settings, pDupes, openDupes, back, setup };
+  /** At start: get a new pass without a question, when the old one has run out. Resolves true when the page is leaving. */
+  const renew = async () => !!P.drive?.mail && !app.PREVIEW && navigator.onLine !== false && !!clientId() && !google.token('drive') && google.renew(clientId(), P.drive.mail);
+  return { renew, link, drive, saveSheet, resume, needDrive, settings, pDupes, openDupes, back, setup };
 }

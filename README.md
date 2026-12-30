@@ -25,12 +25,12 @@ Google only answers apps that carry an ID. One ID serves Drive, YouTube and all 
    - Authorized redirect URI: `https://yashwanth30-start.github.io/nitya/` (with the slash at the end)
 5. Put the client ID in `src/config.js`, so no device has to ask. This copy already has one. If the line is empty, the app asks you to paste it. A client ID is not a password. Never put a client *secret* in this repository.
 
-Google warns that it has not verified the app, because you made it. Press Continue. A sign-in lasts one hour, and while the project is in testing Google asks for consent again every 7 days. Saved songs need neither.
+Google warns that it has not verified the app, because you made it. Press Continue. A sign-in lasts one hour. The look-only Drive pass stays on the phone for that hour, so closing the app does not end it, and Nitya asks Google for a fresh one when you open it. While the project is in testing, Google asks for consent again every 7 days. Saved songs need neither.
 
 ## Google Drive
 
 - **Link** the folder you upload to. Every song in it joins the library with its folders.
-- **Play** from Drive while signed in. The next two songs are fetched ahead, and the last 60 played are kept.
+- **Play** from Drive while signed in. The next four songs are fetched ahead, so Forward is quick and works with the screen locked. The last 150 played are kept, and make room first when the phone is full.
 - **Save** a folder or everything on the phone. *Save small* makes 128 kbps copies. Closing the app only pauses it.
 - **Find duplicates** (Settings) compares the exact file, then film, song name and length. The best copy stays: lossless first, then the biggest. You see the list first, and extras go to Drive's bin, where they stay for 30 days. Jukebox files are listed and never ticked for you.
 
@@ -70,8 +70,10 @@ The weekday rules (Monday Shiva, Friday Durga and so on) are in `src/days.js`.
 | File | Job |
 |---|---|
 | `index.html`, `src/app.js` | The player: state, buttons, screens |
-| `src/scene.js` | The moving background and everything that turns in 3D as you scroll |
-| `src/shelves.js` | The home shelves: folders, old films, playlists |
+| `src/scene.js` | Decides when 3D runs, and moves the page in 3D as you scroll |
+| `src/stage.js` | The three.js drawing: silk, sleeves, the record, light rays and petals |
+| `src/shelves.js` | The home shelves: best mixes, tune by year, folders, old films, playlists |
+| `src/films.js`, `src/classics.js`, `src/picks.js` | Which film a song is from, the famous old songs, and the ready-made mixes |
 | `src/cloud.js` | The Google Drive screens, and the duplicate list |
 | `src/google.js`, `src/config.js` | Signing in, and your client ID |
 | `src/drive.js`, `src/sync.js` | Talks to Drive, and saves its songs on the device |
@@ -99,4 +101,4 @@ There is no build step. Edit a file, raise `VERSION` in `sw.js`, and push to `ma
 
 ## Credits
 
-Typeface: Anek Telugu and Latin by Ek Type (SIL Open Font License). MP3 encoder: [lamejs](https://www.npmjs.com/package/@breezystack/lamejs), a JavaScript port of [LAME](https://lame.sourceforge.io), LGPL 3.0, unmodified in `src/vendor/`. Background: [Vanta.js](https://www.vantajs.com) on [three.js](https://threejs.org), with its water replaced by slower waves. Smooth scrolling: [Lenis](https://lenis.dev). All three are MIT licensed and unmodified in `src/vendor/`.
+Typeface: Anek Telugu and Latin by Ek Type (SIL Open Font License). MP3 encoder: [lamejs](https://www.npmjs.com/package/@breezystack/lamejs), a JavaScript port of [LAME](https://lame.sourceforge.io), LGPL 3.0, unmodified in `src/vendor/`. 3D: [three.js](https://threejs.org). Smooth scrolling: [Lenis](https://lenis.dev). Both are MIT licensed and unmodified in `src/vendor/`.

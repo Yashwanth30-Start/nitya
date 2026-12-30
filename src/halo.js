@@ -23,6 +23,7 @@ export class Halo {
   }
   draw() {
     const { x, w, h, v, box: b } = this; if (!w) return; x.clearRect(0, 0, w, h); if (this.mode === 'off' || !b) return;
+    if (this.bare && this.mode === 'halo') return; // the 3D picture draws this one itself
     this[this.mode]?.(x, w, h, v, b);
   }
   halo(x, w, h, v, b) {

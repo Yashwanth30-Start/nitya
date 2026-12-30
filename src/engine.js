@@ -122,20 +122,23 @@ export class Engine extends EventTarget {
     return sum;
   }
 
-  async #cue(d, track, at) {
-    d.loading = true; const url = await this.urlFor(track); d.el.src = url; d.track = track; d.el.playbackRate = this.s.speed;
+  async #cue(d, track, at, url) {
+    d.loading = true; url ||= await this.urlFor(track); d.el.src = url; d.track = track; d.el.playbackRate = this.s.speed;
     if (d.trim) d.trim.gain.value = this.#trim(track);
     if (at > 0) await new Promise(r => { const go = () => { d.el.currentTime = at; r(); }; d.el.readyState ? go() : d.el.addEventListener('loadedmetadata', go, { once: true }); setTimeout(r, 3000); });
     d.loading = false;
   }
   async load(track, { play = true, at = 0, fade = 0 } = {}) {
     const token = this.token = {}; if (play) { this.want = true; this.cut = null; silent(this.studio && this.ctx.resume()); }
+    // Get the file first. It may have to come from Drive, and until it is here the old song plays on. Only the newest tap counts:
+    // without that check, three quick taps on Forward would each drop their file into the player as they arrived.
+    if (!play) this.deck.el.pause(); let url; try { url = await this.urlFor(track); } catch (e) { if (this.token === token) this.#say('fail', track); return; } if (this.token !== token) return;
     const old = this.deck, spare = this.studio ? this.decks[1 - this.i] : null;
     const ready = spare && spare.track?.id === track.id && at === 0; let d = old;
     try {
-      if (spare && (ready || fade)) { if (!ready) await this.#cue(spare, track, at); d = spare; }
-      else { old.loading = true; if (this.studio || !play) old.el.pause(); await this.#cue(old, track, at); }
-    } catch (e) { d.loading = old.loading = false; this.#say('fail', track); return; }
+      if (spare && (ready || fade)) { if (!ready) await this.#cue(spare, track, at, url); d = spare; }
+      else { old.loading = true; if (this.studio) old.el.pause(); await this.#cue(old, track, at, url); }
+    } catch (e) { if (this.token !== token) return; d.loading = old.loading = false; this.#say('fail', track); return; }
     if (this.token !== token) return;                        // a newer tap won
     if (d !== old) { this.i = 1 - this.i; }
     if (d.fade) {
