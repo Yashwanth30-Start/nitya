@@ -1,42 +1,27 @@
-// covers.js: pictures for songs. A cover inside the file wins. Otherwise the film gets its own printed record sleeve.
+// covers.js: pictures for songs. A cover inside the file wins. Otherwise the song gets a cassette with its own label, in front of an
+// evening sky. The same film always gets the same sky, so you learn to spot it in a list.
 import { h } from './dom.js';
+import { label } from './cassette.js';
 
-/** Shrink an embedded cover: a small one for lists, a larger one for the carousel. */
+/** Shrink an embedded cover: a small one for lists, a larger one for the player. */
 export async function digest(blob) {
   const img = await createImageBitmap(blob), cut = s => { const c = h('canvas', { width: s, height: s }), m = Math.min(img.width, img.height); c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, s, s); return c; };
   return { thumb: cut(112).toDataURL('image/jpeg', .8), cover: await new Promise(r => cut(600).toBlob(r, 'image/jpeg', .84)) };
 }
 const hash = s => { let n = 7; for (const c of s) n = (n * 31 + c.codePointAt(0)) >>> 0; return n; };
-// [sleeve, ink, print, second print]: colours of printed 1950s sleeves and of pattu silk, chosen to stand out on the orange
-const INKS = [['#0d4b50', '#ffe2b8', '#f0803c', '#ffd27a'], ['#7a1230', '#ffd9a0', '#f2a33a', '#ff7d6b'], ['#1f5a35', '#fff0c9', '#f2c14a', '#ff8f4d'], ['#2c2f77', '#ffdcae', '#ff7550', '#f7b84b'], ['#5d1a56', '#ffe0c2', '#ff9d4a', '#ff6f91'], ['#cf3a1d', '#fff1d6', '#4a1206', '#ffc04d'], ['#fff0d8', '#6d1022', '#e4572e', '#f0a02c'], ['#241712', '#ffc67d', '#d9432a', '#f0b04a'], ['#f4b32f', '#4a1206', '#b3261b', '#fff0c4'], ['#0f6180', '#fff0d2', '#ffb24d', '#ff7a59'], ['#e2517a', '#fff0e0', '#5a1036', '#ffc96b'], ['#0a6b5e', '#fff3cf', '#ffc247', '#ff7452'], ['#8f2413', '#ffe3b0', '#ffab3d', '#ffdf9a'], ['#3b1d6b', '#ffe3bf', '#ff8a5c', '#f9c74f']];
-const TAU = Math.PI * 2, disc = (x, a, b, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(a, b, r, 0, TAU); x.fill(); };
-/** A ring of petals, the building block of the flower designs. */
-const petals = (x, cx, cy, n, r, w, c, turn = 0) => { x.fillStyle = c; for (let i = 0; i < n; i++) { x.save(); x.translate(cx, cy); x.rotate(i / n * TAU + turn); x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(w, -r * .35, w * .9, -r * .85, 0, -r); x.bezierCurveTo(-w * .9, -r * .85, -w, -r * .35, 0, 0); x.fill(); x.restore(); } };
-// Eight printed designs. Each gets the pen, the colours, one unit (a hundredth of the sleeve) and where its centre sits.
-const PRINTS = [
-  function sun(x, [bg, ink, a], u, cx, cy) { x.fillStyle = a; for (let i = 0; i < 28; i++) { const t = i / 28 * TAU; x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, 90 * u, t, t + Math.PI / 28); x.fill(); } disc(x, cx, cy, 24 * u, bg); disc(x, cx, cy, 19 * u, ink); },
-  function record(x, [bg, , a, b], u, cx, cy) { disc(x, cx, cy, 44 * u, '#17100c'); x.strokeStyle = 'rgba(255,255,255,.13)'; x.lineWidth = .35 * u; for (let r = 18; r < 43; r += 2.1) { x.beginPath(); x.arc(cx, cy, r * u, 0, TAU); x.stroke(); } disc(x, cx, cy, 15 * u, a); disc(x, cx, cy, 11 * u, b); disc(x, cx, cy, 2 * u, bg); },
-  function arches(x, [, ink, a, b], u, cx) { [a, ink, b, ink, a].forEach((c, i) => { x.fillStyle = c; x.beginPath(); x.arc(cx, 62 * u, (5 - i) * 10.5 * u, Math.PI, 0); x.fill(); }); },
-  function marigold(x, [, ink, a, b], u, cx, cy) { petals(x, cx, cy, 18, 40 * u, 8 * u, a); petals(x, cx, cy, 14, 30 * u, 7 * u, b, .2); petals(x, cx, cy, 10, 20 * u, 6 * u, a, .1); disc(x, cx, cy, 7 * u, ink); },
-  function lotus(x, [, ink, a, b], u, cx) { x.save(); x.translate(cx, 58 * u); for (const [n, r, w, c] of [[4, 50, 12, a], [3, 42, 11, b], [2, 33, 10, ink]]) for (let i = -n; i <= n; i++) { x.save(); x.rotate(i / n * (1.25 - (4 - n) * .12)); x.fillStyle = c; x.globalAlpha = .92; x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(w * u, -r * u * .4, w * u * .8, -r * u * .8, 0, -r * u); x.bezierCurveTo(-w * u * .8, -r * u * .8, -w * u, -r * u * .4, 0, 0); x.fill(); x.restore(); } x.restore(); },
-  function muggu(x, [, ink, a, b], u, cx, cy) { x.lineWidth = 2.1 * u; x.lineCap = 'round'; for (const [r, c, t] of [[15, a, 0], [15, b, Math.PI / 4]]) { x.strokeStyle = c; for (let i = 0; i < 4; i++) { const q = t + i * Math.PI / 2; x.beginPath(); x.arc(cx + Math.cos(q) * 16 * u, cy + Math.sin(q) * 16 * u, r * u, 0, TAU); x.stroke(); } } for (let i = 0; i < 16; i++) { const q = i / 16 * TAU; disc(x, cx + Math.cos(q) * 37 * u, cy + Math.sin(q) * 37 * u, 1.5 * u, ink); } disc(x, cx, cy, 3 * u, ink); }, // the dot-and-loop drawing on a Telugu doorstep
-  function stage(x, [, ink, a, b], u, cx) { for (const [from, c] of [[8, a], [92, b]]) { x.fillStyle = c; x.globalAlpha = .82; x.beginPath(); x.moveTo(from * u, -4 * u); x.lineTo(cx - 25 * u, 66 * u); x.lineTo(cx + 25 * u, 66 * u); x.fill(); } x.globalAlpha = 1; disc(x, cx, 36 * u, 12 * u, ink); x.fillStyle = ink; x.fillRect(cx - 1.4 * u, 46 * u, 2.8 * u, 22 * u); }, // two spotlights and a microphone
-  function silk(x, [, ink, a, b], u) { for (let i = 0; i < 7; i++) { x.fillStyle = [a, b, ink][i % 3]; x.globalAlpha = i % 3 === 2 ? .85 : 1; x.beginPath(); x.moveTo(-5 * u, (4 + i * 11) * u); x.bezierCurveTo(30 * u, (-14 + i * 11) * u, 62 * u, (26 + i * 9) * u, 105 * u, (-4 + i * 10) * u); x.lineTo(105 * u, (1 + i * 10) * u); x.bezierCurveTo(62 * u, (32 + i * 9) * u, 30 * u, (-8 + i * 11) * u, -5 * u, (10 + i * 11) * u); x.fill(); } },
-];
-const look = name => { const n = hash(String(name).toLowerCase()); return { n, inks: INKS[n % INKS.length], print: PRINTS[(n >>> 7) % PRINTS.length] }; };
-/** The colours of a sleeve, for the record's label and the light in the room. */
-export const inksOf = name => look(name).inks;
-/** Draw a sleeve on a canvas. The same film always gets the same design. */
-export function drawSleeve(film, year = '', s = 600) {
-  const { n, inks, print } = look(film), [bg, ink] = inks, c = h('canvas', { width: s, height: s }), x = c.getContext('2d'), u = s / 100; x.fillStyle = bg; x.fillRect(0, 0, s, s);
-  x.save(); print(x, inks, u, [70, 50, 32][(n >>> 4) % 3] * u, 36 * u); x.restore();
-  const g = x.createLinearGradient(0, 40 * u, 0, s); g.addColorStop(0, bg + '00'); g.addColorStop(.5, bg); x.fillStyle = g; x.fillRect(0, 40 * u, s, 60 * u); x.fillStyle = ink; x.textBaseline = 'alphabetic';
-  const font = z => { x.font = `800 ${z}px Anek, "Anek Telugu", system-ui, sans-serif`; try { x.fontStretch = 'condensed'; } catch { /* older browser */ } }; let z = 17 * u, lines = []; const fit = () => { font(z); lines = ['']; for (const w of film.split(' ')) { const t = (lines.at(-1) + ' ' + w).trim(); if (x.measureText(t).width > 86 * u && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = t; } return lines.length <= 3 && lines.every(l => x.measureText(l).width <= 88 * u); };
-  while (!fit() && z > 7 * u) z *= .92; lines = lines.slice(0, 3); lines.forEach((l, i) => x.fillText(l, 7 * u, 92 * u - (lines.length - 1 - i) * z * .92));
-  if (year && s > 200) { font(6.4 * u); x.textAlign = 'right'; const w = x.measureText(year).width; x.fillStyle = bg; x.globalAlpha = .82; x.beginPath(); x.roundRect ? x.roundRect(94 * u - w - 2.4 * u, 3.4 * u, w + 4.8 * u, 8.6 * u, 4.3 * u) : x.rect(94 * u - w - 2.4 * u, 3.4 * u, w + 4.8 * u, 8.6 * u); x.fill(); x.globalAlpha = 1; x.fillStyle = ink; x.fillText(year, 94 * u, 10 * u); } return c;
+// [top of the sky, middle, horizon, sun, water] and the three stripes on the label
+const SKIES = [['#2a1454', '#a5489f', '#ff9672', '#ffd9a0', '#331c66', '#ff5d8f', '#a77bff', '#6fd6ff'], ['#0d3a4f', '#3f8493', '#ffb79a', '#ffe3c0', '#17394f', '#ff7f8a', '#ffb98a', '#4fc9c5'], ['#3b0d2e', '#c03a55', '#ffb15a', '#fff0b8', '#4a1433', '#ff4a5a', '#ff9a3c', '#ffd25e'],
+  ['#0a1240', '#2f55b8', '#8fc6f0', '#e6f7ff', '#0a1a4c', '#4a6bff', '#38b8ff', '#a6e8ff'], ['#0f2a1c', '#2f7a52', '#e6d27a', '#fff3c0', '#0e3324', '#e2402c', '#ffb12e', '#7fcf6a'], ['#321046', '#8a3fb0', '#f3a0d0', '#ffe2f0', '#2a1050', '#ff6fc0', '#b98cff', '#8fd0ff'], ['#4a1408', '#d3541f', '#ffc45c', '#fff2c4', '#5a1c10', '#ff5a2a', '#ffb12e', '#ffe08a'], ['#102a40', '#4f7f8c', '#d9d6b8', '#fbf8e0', '#16384a', '#ff8fd0', '#8fd0ff', '#7dfff0']];
+let tape; // one canvas for every label, so a long list does not eat memory
+/** Draw the picture. name: what the label says, usually the film. Small ones leave the writing out, because nobody can read it. */
+export function drawSleeve(name, year = '', s = 600, by = '') {
+  const [a, b, c, sun, sea, ...ink] = SKIES[hash(String(name).toLowerCase()) % SKIES.length], out = h('canvas', { width: s, height: s }), x = out.getContext('2d'), u = s / 100, hz = 66 * u; let g = x.createLinearGradient(0, 0, 0, hz); g.addColorStop(0, a); g.addColorStop(.58, b); g.addColorStop(1, c); x.fillStyle = g; x.fillRect(0, 0, s, hz + 1);
+  g = x.createRadialGradient(58 * u, hz, 0, 58 * u, hz, 52 * u); g.addColorStop(0, sun); g.addColorStop(.16, sun + 'b0'); g.addColorStop(1, sun + '00'); x.fillStyle = g; x.fillRect(0, 0, s, hz); g = x.createLinearGradient(0, hz, 0, s); g.addColorStop(0, c); g.addColorStop(.22, b); g.addColorStop(1, sea); x.fillStyle = g; x.fillRect(0, hz, s, s - hz);
+  x.fillStyle = sun; for (let i = 0; i < 9; i++) { const w = (4 + i * 1.5 - (i % 3) * 2) * u; x.globalAlpha = .75 - i * .07; x.fillRect(58 * u - w / 2 + ((i * 7) % 5 - 2) * u, hz + (1.2 + i * 2.6) * u, w, .9 * u); } x.globalAlpha = 1;
+  tape ||= h('canvas'); label(tape, { title: name, by, year }, ink); x.save(); x.translate(50 * u, 50 * u); x.rotate(-.13); const w = (s < 200 ? 88 : 82) * u, k = w * tape.height / tape.width; x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 7 * u; x.shadowOffsetY = 4 * u; x.fillStyle = '#241812'; x.beginPath(); x.roundRect ? x.roundRect(-w / 2, -k / 2, w, k, 2.6 * u) : x.rect(-w / 2, -k / 2, w, k); x.fill(); x.shadowColor = 'transparent';
+  for (const [q, f] of [[.268, .75], [.732, .25]]) { const px = (q - .5) * w, py = .03 * k; x.fillStyle = '#4a2817'; x.beginPath(); x.arc(px, py, (.09 + f * .08) * w, 0, 7); x.fill(); x.strokeStyle = '#f3ece0'; x.lineWidth = .018 * w; x.setLineDash([.022 * w, .018 * w]); x.beginPath(); x.arc(px, py, .034 * w, 0, 7); x.stroke(); x.setLineDash([]); } x.drawImage(tape, -w / 2, -k / 2, w, k); x.restore(); return out;
 }
 const made = new Map();
-/** The same sleeve as a picture address, for lists. Drawn once and kept. */
-export function sleeve(film, year = '', s = 600) {
-  const key = film + year + s; if (made.has(key)) return made.get(key); const url = drawSleeve(film, year, s).toDataURL('image/jpeg', .86); if (made.size > 400) made.clear(); made.set(key, url); return url;
-}
+/** The same picture as an address, for lists. Drawn once and kept. */
+export const drawn = (name, year = '', s = 600, by = '') => made.get(name + year + s + by); // only if it exists already
+export function sleeve(name, year = '', s = 600, by = '') { const key = name + year + s + by; if (made.has(key)) return made.get(key); const url = drawSleeve(name, year, s, by).toDataURL('image/jpeg', .84); if (made.size > 400) made.clear(); made.set(key, url); return url; }

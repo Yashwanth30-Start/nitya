@@ -19,18 +19,28 @@ Google only answers apps that carry an ID. One ID serves Drive, YouTube and all 
 
 1. [Create a project](https://console.cloud.google.com/projectcreate).
 2. Enable the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) and the [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com).
-3. Under [Audience](https://console.cloud.google.com/auth/audience), choose **External**, leave it in testing, and add every Gmail you use as a test user.
+3. Under [Audience](https://console.cloud.google.com/auth/audience), choose **External**. Then press **Publish app**. If it stays in *Testing*, Google ends every sign-in after 7 days, and only the Gmails you list as test users can sign in.
 4. Under [Clients](https://console.cloud.google.com/auth/clients), create a client of type **Web application**:
    - Authorized JavaScript origin: `https://yashwanth30-start.github.io` (nothing after it)
    - Authorized redirect URI: `https://yashwanth30-start.github.io/nitya/` (with the slash at the end)
 5. Put the client ID in `src/config.js`, so no device has to ask. This copy already has one. If the line is empty, the app asks you to paste it. A client ID is not a password. Never put a client *secret* in this repository.
 
-Google warns that it has not verified the app, because you made it. Press Continue. A sign-in lasts one hour. The look-only Drive pass stays on the phone for that hour, so closing the app does not end it, and Nitya asks Google for a fresh one when you open it. While the project is in testing, Google asks for consent again every 7 days. Saved songs need neither.
+Google warns that it has not verified the app, because you made it. Press Continue. 
+
+### Stay signed in for good
+
+Without this, Google ends a sign-in after one hour. With it, Nitya renews the sign-in by itself, even while the phone is locked.
+
+1. Publish the app (step 3 above).
+2. Under **Clients**, open your client. Next to *Client secrets*, press **Add secret** and copy it. It starts with `GOCSPX`.
+3. In Nitya, open Settings, press **Stay signed in for good**, and paste it.
+
+The secret is a password. It stays in that device's storage and goes only to Google. Never put it in this repository: the website is public.
 
 ## Google Drive
 
 - **Link** the folder you upload to. Every song in it joins the library with its folders.
-- **Play** from Drive while signed in. The next four songs are fetched ahead, so Forward is quick and works with the screen locked. The last 150 played are kept, and make room first when the phone is full.
+- **Play** any song straight from Drive, whenever you are online. The next four songs are fetched ahead, so Forward is quick and works with the screen locked. The last 150 played are kept, and make room first when the phone is full.
 - **Save** a folder or everything on the phone. *Save small* makes 128 kbps copies. Closing the app only pauses it.
 - **Find duplicates** (Settings) compares the exact file, then film, song name and length. The best copy stays: lossless first, then the biggest. You see the list first, and extras go to Drive's bin, where they stay for 30 days. Jukebox files are listed and never ticked for you.
 
@@ -63,7 +73,15 @@ Link one account or several. The app reads each one's likes and playlists, and s
 
 It does not skip ads or play YouTube in the background. YouTube's rules forbid both, and an app that tries loses its access. It cannot read your recommendations either, because YouTube does not share them with apps. Saved YouTube data is cleared after 30 days, also by rule: press *Read again* to bring it back.
 
-The weekday rules (Monday Shiva, Friday Durga and so on) are in `src/days.js`.
+## Weekday start
+
+On Monday to Friday, the first play of the day starts with that day's songs, and your usual list follows. `STARTS` in `src/days.js` holds the original choice. The pencil on the home screen changes any day.
+
+A YouTube song needs the phone unlocked with Nitya on screen. From a locked phone or the car, your own copy of the song plays instead. Put an MP3 of it in your Drive folder and Nitya finds it by name and stops using YouTube for it.
+
+## In the car
+
+CarPlay shows play, pause, next, previous and the timeline for a web app. Apple gives web apps no like button there. Settings has a switch instead: **Previous likes the song**. The first press likes it and a heart appears in front of the title. Pressing again goes back.
 
 ## Files
 
@@ -71,15 +89,19 @@ The weekday rules (Monday Shiva, Friday Durga and so on) are in `src/days.js`.
 |---|---|
 | `index.html`, `src/app.js` | The player: state, buttons, screens |
 | `src/scene.js` | Decides when 3D runs, and moves the page in 3D as you scroll |
-| `src/stage.js` | The three.js drawing: silk, sleeves, the record, light rays and petals |
-| `src/shelves.js` | The home shelves: best mixes, tune by year, folders, old films, playlists |
+| `src/stage.js` | The three.js drawing: the sky, the ring of songs and the three waves that follow drums, voice and strings |
+| `src/skies.js`, `src/cassette.js`, `src/cards.js` | The five skies, the cassette, and the glass song cards |
+| `src/orbit.js`, `src/feel.js` | The ring you swipe, and the reading of a song that moves the picture |
+| `src/home.js`, `src/lib-view.js` | The home shelves, and the Library and Years pages with their fixed top bars |
+| `src/day.js`, `src/days.js` | What each weekday starts with, and the weekday rules |
+| `src/update.js` | Brings in a new version by itself |
 | `src/films.js`, `src/classics.js`, `src/picks.js` | Which film a song is from, the famous old songs, and the ready-made mixes |
 | `src/cloud.js` | The Google Drive screens, and the duplicate list |
 | `src/google.js`, `src/config.js` | Signing in, and your client ID |
 | `src/drive.js`, `src/sync.js` | Talks to Drive, and saves its songs on the device |
 | `src/names.js`, `src/folders.js` | Reads film, year and song from file names, and builds the folder tree |
 | `src/dupes.js`, `src/probe.js` | Decides what is a copy, and reads a song's length from its first few kilobytes |
-| `src/covers.js` | Cover pictures, and a printed sleeve for films without one |
+| `src/covers.js` | Cover pictures, and a painted cassette for films without one |
 | `finder.html`, `src/finder.js` | The song finder |
 | `src/library.js` | Song rules: old or not, which copy is best, what is a duplicate |
 | `src/engine.js` | All sound: equalizer, crossfade, calls, and the iPhone workarounds |
@@ -87,15 +109,15 @@ The weekday rules (Monday Shiva, Friday Durga and so on) are in `src/days.js`.
 | `src/pack.js` | Writes and reads the `.zip` packs |
 | `src/store.js` | Saves songs and settings on the device (IndexedDB) |
 | `src/tags.js` | Reads title, singer, year, cover and lyrics from files |
-| `src/youtube.js`, `src/yt-view.js`, `src/days.js` | YouTube accounts, their screen, and the weekday rules |
-| `src/halo.js`, `src/dom.js` | Visualizer, and small page helpers |
-| `sw.js` | Lets the app open with no signal |
+| `src/youtube.js`, `src/yt-view.js` | YouTube accounts, and their screen |
+| `src/dom.js` | Small page helpers |
+| `sw.js` | Lets the app open with no signal, and fetches updates |
 
 ## Changing it
 
-There is no build step. Edit a file, raise `VERSION` in `sw.js`, and push to `main`. GitHub Pages updates in a minute or two.
+There is no build step. Edit a file, raise `VERSION` in `sw.js` **and** in `src/config.js`, and push to `main`. GitHub Pages updates in a minute or two. Installed phones pick it up the next time the app opens. Nobody has to delete the app or add it again.
 
-- **Forgot to raise `VERSION`?** Phones may keep the old files for one more visit.
+- **Forgot to raise `VERSION`?** Phones keep running the old version. Raise it and push again.
 - **Opened `index.html` by double-clicking?** Modules need a web address. Run `python3 -m http.server` and open `http://localhost:8000`.
 - **Cleared Safari's website data, or deleted the app icon?** The songs go with it. Keep your originals.
 

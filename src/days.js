@@ -1,4 +1,4 @@
-// days.js: the weekday routine for YouTube likes, expressed as data and rules. The app uses it only after YouTube is linked.
+// days.js: the weekday routine, expressed as data and rules. STARTS (below) is what each weekday begins with. DAYS sorts YouTube likes by day.
 // WHY A FILE OF ITS OWN: a recommender guesses. A rule does not. "Monday = Shiva"
 // is something you decide once, so it lives here as plain data you can read and edit.
 
@@ -49,3 +49,18 @@ export function classify(text, days = DAYS) {
   });
   return best && { day: best.day, word: best.word };
 }
+
+// ---- What each weekday starts with --------------------------------------------------------------
+// OPENER plays first, Monday to Friday. Then the songs of that day. Then your usual list goes on. You can change all of it in the app.
+//   yt     the YouTube video. It plays inside Nitya, on screen.
+//   own    finds the same recording among your own files. Found? Then YouTube is not needed, and it also plays with the screen locked.
+//   spare  stands in when YouTube cannot play: the phone is locked, the app is not in front, or there is no signal.
+//   more   a few (n) of your own songs whose name matches.
+export const OPENER = { name: 'Hanuman Chalisa', by: 'Rasraj Ji Maharaj', yt: 'BLlTFapgvOo', own: /rasraj/i, spare: /hanuman\s*chal/i };
+export const STARTS = {
+  1: [{ name: 'Shiva Tandava Stotram', by: 'Uma Mohan', yt: '1I23gABHrnM', own: /tandav/i }, { more: /sh?iva[\s_]*sh?iva|hara[\s_]*sankara|srisailam|sh?iva[^/]*amrut|namah[\s_]*sh?iva/i, n: 3 }],
+  2: [{ name: 'Hanuman Chalisa', by: 'Unnikrishnan', own: /hanuman\s*chal[^/]*unni|unni[^/]*hanuman\s*chal/i, spare: /hanuman\s*chal/i }],
+  3: [{ name: 'Ayyappa Devaya', by: 'Devullu', own: /devullu[^/]*\/[^/]*ayyappa/i, spare: /ayyappa/i }],
+  4: [{ name: 'Sai Saranam Baba Saranam', by: 'Sri Shirdi Sai Baba Mahathyam', yt: 'kPkPgSG5dMM', own: /sai\s*sh?aranam|baba\s*sh?aranam/i, spare: /(sh|s)irdi|siridi|sai\s*baba/i }],
+  5: [{ name: 'Maha Kanaka Durga', by: 'Devullu', own: /devullu[^/]*\/[^/]*kanaka\s*durga/i, spare: /kanaka\s*durga|durga/i }],
+};

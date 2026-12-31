@@ -19,3 +19,7 @@ export const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}
 export const size = b => b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 0 ? Math.max(1, Math.round(b / 1e6)) + ' MB' : '0 MB';
 let toastT; export function toast(msg, ms = 3200) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 export const chip = (label, on, f, x = {}) => h('button', { class: 'chip', 'aria-pressed': String(!!on), onclick: f, ...x }, label);
+/** A round button that shows only an icon. The label is for VoiceOver. */
+export const ib = (n, label, f, x = {}) => h('button', { class: 'ib ' + (x.class || ''), type: 'button', 'aria-label': label, onclick: f }, icon(n));
+/** A settings line with a switch. */
+export const sw = (name, note, on, f, id) => h('label', { class: 'set' }, h('b', {}, name, note && h('small', {}, note)), h('input', { type: 'checkbox', class: 'sw', role: 'switch', checked: on, id, onchange: e => f(e.target.checked) }));

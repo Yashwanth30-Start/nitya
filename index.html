@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nitya</title>
-<meta name="claude:search" content="Nitya is a music player for your own song files, made for old songs and an iPhone. Songs come from Google Drive folders, a folder on the device or single files, and play with the screen locked. Several YouTube accounts can be linked, and their playlists are matched to songs you own. It finds duplicate songs in Drive and keeps the best copy. Colourful 3D look with record sleeves and a spinning record. Also called an MP3 player or offline music app.">
+<meta name="claude:search" content="Nitya is a music player for your own song files, made for old Telugu songs, an iPhone and a car. Songs stream from Google Drive folders and play with the screen locked. Pick songs by year or decade, start each weekday with its devotional songs, and link YouTube accounts. The look is a 3D cassette in a sunset sky with glass song cards that move with the music. Also called an MP3 player or offline music app.">
 <meta name="description" content="A music player for your own songs, from Google Drive or your phone. They keep playing with the screen locked.">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#ffa552">
+<meta name="theme-color" content="#0e0828">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Nitya">
@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preload" href="fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="src/app.css">
+<link rel="stylesheet" href="src/app.css?v=7">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -49,11 +49,19 @@
   <symbol id="i-film" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M8 5v14M16 5v14M3.500 9.700H8M3.500 14.300H8M16 9.700h4.500M16 14.300h4.500"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 4.200l2.350 4.900 5.350.7-3.900 3.750.95 5.350L12 16.300l-4.750 2.600.95-5.350L4.300 9.800l5.350-.7z"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.200 12 4.500l8 6.700V18.500c0 .8-.7 1.500-1.500 1.500H14.500v-5.500h-5V20h-4C4.700 20 4 19.300 4 18.500z"/></symbol>
+  <symbol id="i-years" viewBox="0 0 24 24"><rect x="3.500" y="5.500" width="17" height="14.500" rx="3"/><path d="M3.500 10h17M8 3.500v4M16 3.500v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" /></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M5.500 9 12 15.500 18.500 9"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M5.500 15 12 8.500 18.500 15"/></symbol>
+  <symbol id="i-look" viewBox="0 0 24 24"><path d="M3 18.500h18M6 14.500a6 6 0 0 1 12 0M12 5V3.500M4.900 8.400 3.800 7.300M19.100 8.400l1.100-1.100"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.500 19.500l1-4.200L16 4.800a1.900 1.900 0 0 1 2.700 0l.5.5a1.900 1.900 0 0 1 0 2.700L8.700 18.500zM14 6.800 17.200 10"/></symbol>
 </defs></svg>
 
 <div id="back" aria-hidden="true"></div>
 <div id="app">
   <div class="sky" aria-hidden="true"></div>
+
+  <!-- HOME: the orbit of songs, and the shelves below it -->
   <main class="scroll" id="scroll"><div id="flowin">
     <header class="top">
       <h1 class="brand"><img src="icons/icon-96.png" alt="" width="34" height="34">Nitya</h1>
@@ -63,52 +71,76 @@
         <claude-share></claude-share>
       </div>
     </header>
-    <section class="hero" id="stage" aria-label="Now playing">
-      <div class="today" id="home" hidden><div><h2 id="src-name"></h2><p id="src-note"></p></div><button class="go" id="b-start"><svg aria-hidden="true"><use href="#i-play"/></svg>Play</button></div>
+    <section class="hero" id="stage" aria-label="What to play">
+      <div class="today" id="home" hidden><div><h2 id="src-name"></h2><p id="src-note"></p></div><button class="ib" id="b-day" hidden aria-label="Change the songs of this day"><svg><use href="#i-edit"/></svg></button><button class="go" id="b-start"><svg aria-hidden="true"><use href="#i-play"/></svg>Play</button></div>
       <nav class="chips" id="sources" aria-label="What to play"></nav>
-      <div class="shrine" id="shrine"><canvas id="halo" aria-hidden="true"></canvas><ul class="flow" id="flow" tabindex="0" aria-label="Queue covers. Left and right arrows browse, Enter plays."></ul></div>
+      <div class="shrine" id="shrine"><ul class="flow" id="flow" tabindex="0" aria-label="Songs in line. Left and right arrows browse, Enter plays."></ul></div>
     </section>
     <div class="shelves" id="shelves"></div>
   </div></main>
 
-  <section class="dock glass" aria-label="Player">
-    <div class="keys">
-      <button class="ib mode" id="b-shuffle" aria-pressed="false" aria-label="Shuffle"><svg><use href="#i-shuffle"/></svg></button>
-      <button class="ib big" id="b-prev" aria-label="Previous song"><svg><use href="#i-prev"/></svg></button>
-      <button class="playkey" id="b-play" aria-label="Play"><svg><use href="#i-play"/></svg></button>
-      <button class="ib big" id="b-next" aria-label="Next song"><svg><use href="#i-next"/></svg></button>
-      <button class="ib mode" id="b-repeat" aria-label="Repeat: off"><svg><use href="#i-repeat"/></svg></button>
-    </div>
-    <div class="now">
-      <img id="n-art" alt="" width="52" height="52">
-      <div class="names"><b id="n-title">Nothing playing</b><span id="n-artist"></span></div>
-      <button class="ib" id="b-like" aria-pressed="false" aria-label="Like this song"><svg><use href="#i-heart"/></svg></button>
-      <div class="seek"><canvas id="wave" aria-hidden="true"></canvas><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek"></div>
-      <div class="times"><span id="t-now">0:00</span><span id="t-tags"></span><span id="t-end">0:00</span></div>
-    </div>
-    <div class="vol" id="volbox"><button class="ib" id="b-mute" aria-label="Mute"><svg><use href="#i-vol"/></svg></button><input type="range" id="volume" min="0" max="100" aria-label="Volume"></div>
-    <nav class="tabs" aria-label="Panels">
-      <button class="ib tab" data-panel="library"><svg><use href="#i-library"/></svg><span>Library</span></button>
-      <button class="ib tab" data-panel="queue"><svg><use href="#i-queue"/></svg><span>Queue</span></button>
-      <button class="ib tab" data-panel="sound"><svg><use href="#i-sound"/></svg><span>Sound</span></button>
-      <button class="ib tab" data-panel="lyrics"><svg><use href="#i-lyrics"/></svg><span>Lyrics</span></button>
-      <button class="ib tab" data-panel="youtube"><svg><use href="#i-yt"/></svg><span>YouTube</span></button>
-    </nav>
+  <!-- ONE PANEL, two uses. As a page (Library, Years, Settings) it covers Home. As a sheet (Queue, Sound, Lyrics, Look) it covers
+       the cover in the player, so the player's buttons stay in reach. #p-fix never scrolls. #p-body does. -->
+  <section class="panel" id="panel" hidden aria-labelledby="p-title">
+    <header><h2 id="p-title" tabindex="-1"></h2><button class="ib" id="p-close" aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+    <div class="fix" id="p-fix"></div>
+    <div class="body" id="p-body"></div>
   </section>
 
-  <aside class="panel glass" id="panel" hidden aria-labelledby="p-title">
-    <header><h2 id="p-title" tabindex="-1"></h2><button class="ib" id="p-close" aria-label="Close panel"><svg><use href="#i-close"/></svg></button></header>
-    <div class="body" id="p-body"></div>
-  </aside>
+  <!-- THE BOTTOM: the small player and the four screens -->
+  <footer class="foot" id="foot">
+    <div class="mini glass" id="mini" hidden>
+      <button class="open" id="m-open" aria-label="Open the player"><img id="m-art" alt="" width="44" height="44"><span class="names"><b id="m-title"></b><span id="m-artist"></span></span></button>
+      <button class="ib two-icons" id="m-play" aria-label="Play" data-on="false"><svg class="a"><use href="#i-play"/></svg><svg class="b"><use href="#i-pause"/></svg></button>
+      <button class="ib" id="m-next" aria-label="Next song"><svg><use href="#i-next"/></svg></button>
+      <i class="thread" id="m-line" aria-hidden="true"></i>
+    </div>
+    <nav class="tabs glass" aria-label="Screens">
+      <button class="tab" data-panel="home" aria-expanded="true"><svg><use href="#i-home"/></svg><span>Home</span></button>
+      <button class="tab" data-panel="library"><svg><use href="#i-library"/></svg><span>Library</span></button>
+      <button class="tab" data-panel="years"><svg><use href="#i-years"/></svg><span>Years</span></button>
+      <button class="tab" data-panel="youtube"><svg><use href="#i-yt"/></svg><span>YouTube</span></button>
+    </nav>
+  </footer>
+
+  <!-- NOW PLAYING: the full player. The sky, the cassette and the wave behind it are drawn by stage.js -->
+  <section class="np" id="np" aria-labelledby="np-h">
+    <header><button class="ib" id="np-close" aria-label="Close the player"><svg><use href="#i-down"/></svg></button><h2 id="np-h" tabindex="-1">Now playing</h2><button class="ib" id="np-more" aria-label="More for this song"><svg><use href="#i-more"/></svg></button></header>
+    <div class="art" id="art"><div class="frame" id="frame"><img id="n-art" alt="" hidden></div><div class="tube" id="tube" hidden></div><button class="ib like" id="b-like" aria-pressed="false" aria-label="Like this song"><svg class="a"><use href="#i-heart"/></svg><svg class="b"><use href="#i-hearted"/></svg></button></div>
+    <div class="ctl" id="ctl">
+      <div class="names"><b id="n-title">Nothing playing</b><span id="n-artist"></span></div>
+      <div class="seek" id="seekbox"><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek"></div>
+      <div class="times"><span id="t-now">0:00</span><span id="t-tags"></span><span id="t-end">0:00</span></div>
+      <div class="keys">
+        <button class="ib mode" id="b-shuffle" aria-pressed="false" aria-label="Shuffle"><svg><use href="#i-shuffle"/></svg></button>
+        <button class="ib big" id="b-prev" aria-label="Previous song"><svg><use href="#i-prev"/></svg></button>
+        <button class="playkey two-icons" id="b-play" aria-label="Play" data-on="false"><svg class="a"><use href="#i-play"/></svg><svg class="b"><use href="#i-pause"/></svg></button>
+        <button class="ib big" id="b-next" aria-label="Next song"><svg><use href="#i-next"/></svg></button>
+        <button class="ib mode" id="b-repeat" aria-label="Repeat: off"><svg><use href="#i-repeat"/></svg></button>
+      </div>
+      <nav class="pill4 glass" aria-label="Player screens">
+        <button class="tab" data-panel="queue"><svg><use href="#i-queue"/></svg><span>Queue</span></button>
+        <button class="tab" data-panel="sound"><svg><use href="#i-sound"/></svg><span>Sound</span></button>
+        <button class="tab" data-panel="lyrics"><svg><use href="#i-lyrics"/></svg><span>Lyrics</span></button>
+        <button class="tab" data-panel="look"><svg><use href="#i-look"/></svg><span>Look</span></button>
+      </nav>
+      <div class="vol" id="volbox"><button class="ib" id="b-mute" aria-label="Mute"><svg><use href="#i-vol"/></svg></button><input type="range" id="volume" min="0" max="100" aria-label="Volume"></div>
+    </div>
+  </section>
 
   <section class="yt" id="yt" hidden aria-label="YouTube"></section>
 </div>
 
+<div class="fresh glass" id="fresh" hidden role="status"><span>A new version of Nitya is here.</span><button class="btn main" id="b-fresh">Update</button></div>
 <div class="drop" id="drop" hidden><p>Drop songs or folders to add them</p></div>
-<dialog id="dlg" class="glass"></dialog>
+<dialog id="dlg"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="folder" webkitdirectory multiple hidden>
 <input type="file" id="files" multiple hidden accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.oga,.opus,.wav,.webm,.lrc,.zip,application/zip">
-<script type="module" src="src/app.js"></script>
+<script type="module">
+  // Versions up to 6 could mix this new page with their old files. So the first time, throw their copies of the files away. Songs are kept elsewhere.
+  try { for (const n of await caches.keys()) if (/^nitya-[1-6]$/.test(n)) await caches.delete(n); } catch { /* no cache here */ }
+  await import('./src/app.js');
+</script>
 </body>
 </html>

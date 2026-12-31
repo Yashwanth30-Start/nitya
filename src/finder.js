@@ -43,7 +43,7 @@ const sortOut = () => { for (const s of F.songs) s.old = isOld({ ...s, path: s.p
 // ---- 2. Choose -------------------------------------------------------------------------------
 function start(note) {
   main.replaceChildren(h('section', { class: 'start' }, h('div', {}, h('h1', {}, 'Find the songs on this computer'), h('p', {}, 'Choose a folder or a whole drive. Nitya checks every song in it, keeps the best copy of each and packs them small for your iPhone.'),
-    h('button', { class: 'btn main', id: 'go', onclick: pickFolder }, icon('search'), 'Choose a folder'), h('p', { class: 'note', role: 'status' }, note || 'Nothing is uploaded and nothing on the drive is changed. If the browser says “upload”, it only means this page may read the folder.')), h('img', { src: 'art/cassette.jpg', alt: '', width: 600, height: 600 })));
+    h('button', { class: 'btn main', id: 'go', onclick: pickFolder }, icon('search'), 'Choose a folder'), h('p', { class: 'note', role: 'status' }, note || 'Nothing is uploaded and nothing on the drive is changed. If the browser says “upload”, it only means this page may read the folder.')), h('img', { src: 'icons/icon-512.png', alt: '', width: 512, height: 512 })));
 }
 const inView = s => (F.show === 'all' || (F.show === 'old' ? s.old === true : F.show === 'unsure' ? s.old == null : s.old === false)) && (!F.q || `${s.title} ${s.artist} ${s.album} ${s.path}`.toLowerCase().includes(F.q));
 const change = s => !plays(s) || (F.save && s.dur < 1500 && worth(s.size, s.dur)); // which songs get re-made as a small MP3

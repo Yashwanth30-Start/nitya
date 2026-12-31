@@ -25,15 +25,30 @@ export function cloud(app) {
     const id = h('input', { class: 'field', id: 'g-id', value: clientId(), placeholder: 'xxxx.apps.googleusercontent.com', autocomplete: 'off', spellcheck: false }), a = (t, u) => h('a', { href: 'https://console.cloud.google.com/' + u, target: '_blank', rel: 'noopener' }, t), copy = v => h('span', {}, h('code', {}, v), ' ', h('button', { class: 'chip', type: 'button', onclick: () => navigator.clipboard.writeText(v).then(() => toast('Copied', 1200), () => toast('Press and hold the text to copy it.')) }, 'Copy'));
     sheet('Set up Google once', h('p', { class: 'note' }, 'Google only answers apps that carry an ID. You make one, it is free, and it serves all your Gmail accounts. A computer is easiest.'),
       h('ol', { class: 'steps' }, h('li', {}, a('Create a project', 'projectcreate'), ' and call it Nitya.'), h('li', {}, 'Press Enable on ', a('Google Drive API', 'apis/library/drive.googleapis.com'), ' and on ', a('YouTube Data API v3', 'apis/library/youtube.googleapis.com'), '.'), h('li', {}, 'Under ', a('Audience', 'auth/audience'), ', choose External. Leave it in testing, and add every Gmail you use under Test users.'),
-        h('li', {}, 'Under ', a('Clients', 'auth/clients'), ', create a client of type Web application. Authorized JavaScript origin: ', copy(location.origin), ' Authorized redirect URI: ', copy(google.home())), h('li', {}, 'Paste the client ID here. Do not paste the client secret. Nitya does not need it.')),
+        h('li', {}, 'Under ', a('Clients', 'auth/clients'), ', create a client of type Web application. Authorized JavaScript origin: ', copy(location.origin), ' Authorized redirect URI: ', copy(google.home())), h('li', {}, 'Paste the client ID here.')),
       h('form', { onsubmit: e => { e.preventDefault(); const v = id.value.trim(); if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)) return toast('A client ID ends in .apps.googleusercontent.com'); P.clientId = v; app.save(true); dlg.close(); link(kind, then, opt); } }, h('label', {}, 'Client ID', id), h('p', { class: 'note' }, 'Google then warns that it has not verified this app. That is because you made it. Press Continue.'), h('div', { class: 'btns' }, h('button', { class: 'btn main', type: 'submit' }, 'Save and sign in'), h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Later'))));
   }
   /** Something failed while talking to Google: either sign in again, or say what went wrong. */
-  function failed(e, kind, then) { if (e instanceof google.SignInNeeded) return sheet('Sign in to Google again', h('p', { class: 'note' }, 'Google’s pass lasts one hour. Songs saved on this device never need it.'), h('div', { class: 'btns' }, btn('Sign in', close(() => link(kind, then)), { main: true }), btn('Not now', close()))); toast(e.message, 8000); }
+  function failed(e, kind, then) { if (e instanceof google.SignInNeeded) return sheet('Sign in to Google again', h('p', { class: 'note' }, reason()), h('div', { class: 'btns' }, ...ways(kind, then))); toast(e.message, 8000); }
+
+  /** Why Google is asking again, in one sentence. */
+  const reason = () => google.trouble() === 'ended' ? 'Google ended the sign-in. That happens after 7 days while your Google project is still set to Testing. Publish it once and it stops.' : google.trouble() === 'secret' ? 'Google no longer accepts the client secret on this device. Copy a new one.' : 'Without a client secret, Google ends the sign-in every hour. Set it up once and it never asks again.';
+  const ways = (kind, then) => [btn('Stay signed in for good', close(() => forGood(then)), { main: true }), btn('Just for an hour', close(() => link(kind, then)))];
+  /** The one-time setup that ends the hourly sign-in. The secret is checked with Google before it is kept. */
+  function forGood(then = { go: 'drive' }) {
+    if (app.PREVIEW) return toast('Google cannot be linked inside this preview. Open Nitya at its own web address.', 6000); if (app.IN_TAB && !forGood.anyway) return inTab(() => { forGood.anyway = true; forGood(then); }); if (!clientId()) return setup('drive', then, {});
+    const id = clientId(), page = p => `https://console.cloud.google.com/auth/${p}?project=${id.split('-')[0]}`, a = (t, p) => h('a', { href: page(p), target: '_blank', rel: 'noopener' }, t), v = h('input', { class: 'field', id: 'g-secret', placeholder: 'GOCSPX-…', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, required: true }), say = h('p', { class: 'note', role: 'status' }), go = h('button', { class: 'btn main', type: 'submit' }, 'Save and sign in');
+    sheet('Stay signed in for good', h('p', { class: 'note' }, 'Two changes at Google, once. Use the Gmail that made the Nitya project.'), h('ol', { class: 'steps' },
+      h('li', {}, 'Open ', a('Audience', 'audience'), '. Under Publishing status, press Publish app, then Confirm. If it stays in Testing, Google signs you out every 7 days.'),
+      h('li', {}, 'Open ', a('Clients', 'clients'), ' and tap your Nitya client. Next to Client secrets, press Add secret and copy it. It starts with GOCSPX.'), h('li', {}, 'Come back here and paste it.')),
+      h('form', { onsubmit: async e => { e.preventDefault(); const s = v.value.trim().replace(/\s+/g, ''); if (s.length < 20 || /googleusercontent/.test(s)) return void (say.textContent = 'That is not a client secret. It starts with GOCSPX and sits below the client ID.'); go.disabled = true; say.textContent = 'Checking it with Google';
+        try { if (!await google.checkSecret(id, s)) { say.textContent = 'Google says this secret does not belong to your client. Copy it again. A new one can take a few minutes to start working.'; return; } google.secret({ id, secret: s }); dlg.close(); link('drive', then); } catch (x) { say.textContent = x.message; } finally { go.disabled = false; } } }, h('label', {}, 'Client secret', v), say,
+        h('p', { class: 'note' }, 'It is a password, so it stays on this device and goes only to Google. Do not post it in a chat or an email. Google will warn that it has not verified this app. That is because you made it. Press Advanced, then Go to Nitya.'), h('div', { class: 'btns' }, go, h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Later'))));
+  }
 
   // ---- Linking the music folder ------------------------------------------------------------------
   async function drive({ choose = false } = {}) {
-    if (!google.token('drive')) return link('drive', { go: 'drive', choose }); if (busy) return; busy = true; toast('Reading your Drive', 90000);
+    if (!google.can('drive')) return link('drive', { go: 'drive', choose }); if (busy) return; busy = true; toast('Reading your Drive', 90000);
     try {
       const files = await listSongs(n => n && toast(`Found ${plural(n, 'song')} in Drive`, 90000)); toast('', 1);
       if (!files.length) return sheet('No songs in this Drive', h('p', { class: 'note' }, 'You may have signed in with a different Gmail from the one you upload to.'), h('div', { class: 'btns' }, btn('Use another account', close(() => { google.drop('drive'); link('drive', { go: 'drive', choose: true }, { pick: true }); }), { main: true }), btn('Close', close())));
@@ -43,28 +58,28 @@ export function cloud(app) {
   }
   async function adopt(files, root) {
     const first = P.drive?.root !== root, r = await sync.merge(files, root); P.drive = { root, at: Date.now(), n: r.total, mail: P.drive?.mail || await whose().catch(() => '') }; setTimeout(() => sync.names(), 4000); app.save(); app.prune(); if (!app.eng.track) app.cueSrc(); app.refresh(); const away = [...tracks.values()].filter(t => !onPhone(t));
-    if (sync.job) return resume(); if (first && away.length) return saveSheet(away, 'your music', `Linked ${plural(r.total, 'song')}. They play from Drive while you are signed in. Save them and they play anywhere.`); toast(r.fresh || r.gone ? `${plural(r.fresh, 'new song')}${r.gone ? `, ${r.gone} removed` : ''}.` : 'Nothing new in Drive.', 5000);
+    if (sync.job) return resume(); if (first && away.length) return saveSheet(away, 'your music', `Linked ${plural(r.total, 'song')}. ${google.stays('drive') ? 'They play from Drive whenever you are online. Saving them is only for places with no signal.' : 'They play from Drive while you are signed in. Save them and they play anywhere.'}`); toast(r.fresh || r.gone ? `${plural(r.fresh, 'new song')}${r.gone ? `, ${r.gone} removed` : ''}.` : 'Nothing new in Drive.', 5000);
   }
 
   // ---- Saving on the phone -------------------------------------------------------------------------
   async function saveSheet(list, name, intro) {
     const need = list.filter(t => t.drive && t.here !== 2); if (!need.length) return toast('Those songs are already on this device.'); const full = need.reduce((n, t) => n + t.size, 0), slim = need.reduce((n, t) => n + small(t), 0), u = await store.usage(), free = Math.max(0, (u?.quota || 0) - (u?.usage || 0)), worth = slim < full * .9;
     const go = s => close(async () => { await sync.plan(need.map(t => t.id), name, s); app.shelves.job(); resume(); });
-    sheet(`Save ${name}?`, h('p', { class: 'note' }, intro || `${plural(need.length, 'song')} from Drive. Once saved they play with no signal and no sign-in.`), h('div', { class: 'opts' }, worth && h('button', { onclick: go(true) }, h('span', {}, h('b', {}, `Save small, about ${size(slim)}`), h('small', { style: 'display:block;font-weight:400' }, 'Recommended. 128 kbps MP3, made on this device. In a car or on earbuds, old recordings sound the same.'))), h('button', { onclick: go(false) }, h('span', {}, h('b', {}, `Save as they are, ${size(full)}`)))),
+    sheet(`Save ${name}?`, h('p', { class: 'note' }, intro || `${plural(need.length, 'song')} from Drive. Once saved they play with no signal.`), h('div', { class: 'opts' }, worth && h('button', { onclick: go(true) }, h('span', {}, h('b', {}, `Save small, about ${size(slim)}`), h('small', { style: 'display:block;font-weight:400' }, 'Recommended. 128 kbps MP3, made on this device. In a car or on earbuds, old recordings sound the same.'))), h('button', { onclick: go(false) }, h('span', {}, h('b', {}, `Save as they are, ${size(full)}`)))),
       free && free < (worth ? slim : full) && h('p', { class: 'note' }, `This device allows about ${size(free)} more, so it will not all fit. Save a few folders instead.`), h('div', { class: 'btns' }, btn('Not now', close())));
   }
-  function resume() { if (!sync.job) return; if (!google.token('drive')) return link('drive', { go: 'job' }); sync.go(); app.shelves.job(); }
+  function resume() { if (!sync.job) return; if (!google.can('drive')) return link('drive', { go: 'job' }); sync.go(); app.shelves.job(); }
   /** You tapped a song that is still in Drive and cannot be fetched now. */
   function needDrive(t) {
     const saved = [...tracks.values()].some(onPhone); if (navigator.onLine === false) return toast(`“${t.title}” is still in Drive, and there is no signal. Saved songs play.`, 5000);
-    sheet('Sign in to play from Drive', h('p', { class: 'note' }, `“${t.title}” is not saved on this device. Google’s pass lasts one hour, and saved songs never need it.`), h('div', { class: 'btns' }, btn('Sign in to Google', close(() => link('drive', { go: 'play' })), { main: true }), saved && btn('Play saved songs', close(() => app.playSrc('here')))));
+    sheet('Sign in to play from Drive', h('p', { class: 'note' }, `“${t.title}” is in Drive. ${reason()}`), h('div', { class: 'btns' }, ...ways('drive', { go: 'play' }), saved && btn('Play saved songs', close(() => app.playSrc('here')))));
   }
 
   // ---- Settings block --------------------------------------------------------------------------------
   function settings() {
     if (!P.drive) return [h('h3', {}, 'Google Drive'), h('p', { class: 'note' }, 'Link your upload folder and its songs show up here, folder by folder.'), h('div', { class: 'btns' }, btn('Link Google Drive', () => drive({ choose: true }), { icon: 'cloud', main: true }))];
     const l = [...tracks.values()].filter(t => t.drive), kept = l.filter(t => t.here === 2), got = kept.reduce((n, t) => n + bytes(t), 0);
-    return [h('h3', {}, 'Google Drive'), h('p', { class: 'note' }, `${P.drive.root || 'All of Drive'}: ${plural(l.length, 'song')}, ${kept.length} saved here (${size(got)}). Checked ${ago(P.drive.at)}.`),
+    return [h('h3', {}, 'Google Drive'), h('p', { class: 'note' }, `${P.drive.root || 'All of Drive'}: ${plural(l.length, 'song')}, ${kept.length} saved here (${size(got)}). Checked ${ago(P.drive.at)}.`), google.stays('drive') ? h('p', { class: 'ok' }, icon('check'), 'Signed in for good. It renews itself.') : h('div', { class: 'slab warn' }, h('b', {}, 'Google signs you out every hour'), h('p', {}, reason()), btn('Stay signed in for good', () => forGood(), { main: true, id: 'b-stay' })),
       h('div', { class: 'btns' }, btn('Check for new songs', () => drive(), { main: true }), btn('Find duplicates', openDupes, { id: 'b-dupes' }), kept.length < l.length && btn('Save all here', () => saveSheet(l, 'all your music'))),
       h('div', { class: 'btns' }, btn('Change folder', () => drive({ choose: true })), kept.length > 0 && btn('Remove saved songs', () => confirmIt(`Remove ${plural(kept.length, 'saved song')}?`, `Frees ${size(got)} on this device. They stay in Drive and in your library.`, 'Remove saved songs', async () => { for (const t of kept) if (app.eng.track !== t) await sync.forget(t); app.refresh(); })), btn('Unlink Drive', () => confirmIt('Unlink Google Drive?', 'Saved songs stay on this device. Songs that are only in Drive leave the library. Nothing in Drive changes.', 'Unlink Drive', async () => { google.revoke('drive'); google.drop('clean'); await sync.stop(); await sync.merge([], ''); P.drive = null; app.save(); app.prune(); app.refresh(); })))];
   }
@@ -74,7 +89,7 @@ export function cloud(app) {
   async function openDupes() { if (!D) { const was = await store.get('kv', 'dupes').catch(() => null); if (was) D = { ...was, on: new Set(was.on) }; } app.openPanel('dupes', 'keep'); if (!D) scan(); }
   const status = (t, p) => { const e = $('#dup-say'); if (e) { e.textContent = t; $('#dup-bar').style.width = (p || 0) * 100 + '%'; } };
   async function scan() {
-    if (!google.token('drive')) return link('drive', { go: 'dupes' }); if (busy) return; busy = true; D = null; shown = 40; app.refresh();
+    if (!google.can('drive')) return link('drive', { go: 'dupes' }); if (busy) return; busy = true; D = null; shown = 40; app.refresh();
     try {
       const root = P.drive?.root || '', files = (await listSongs(n => status(`Found ${plural(n, 'song')} in Drive`))).filter(f => !root || f.path.startsWith(root + '/')); if (!files.length) throw new Error('No songs in that folder.');
       const r = await findCopies(files, lengthOf, (a, b) => status(`Comparing lengths: ${a} of ${b}`, a / b)); D = { at: Date.now(), n: files.length, newest: Math.max(...files.map(f => f.at)), ...r, on: new Set(r.groups.flatMap(g => g.extra.filter(e => e.on).map(e => e.f.id))) }; await keep();
@@ -111,11 +126,11 @@ export function cloud(app) {
 
   /** Back from Google: carry on with whatever sent you there. */
   async function back(r) {
-    if (r?.kind === 'drive' && !r.error && google.token('drive') && P.drive && !P.drive.mail) whose().then(m => { if (P.drive) { P.drive.mail = m; app.save(); } }).catch(() => {}); if (google.token('drive')) setTimeout(() => sync.names(), 5000);
-    if (!r || r.quiet) { if (r && sync.job && google.token('drive')) resume(); return; } if (r.error) return toast(r.error, 10000); const t = r.then || {}; if (r.kind === 'youtube') return app.ytView.read();
-    if (t.go === 'dupes') { D = null; app.openPanel('dupes', 'keep'); return scan(); } if (t.go === 'bin') { await openDupes(); return bin(); } if (t.go === 'drive') return drive(t); if (t.go === 'play') toast('Signed in. Tap play.', 5000); if (sync.job) resume();
+    if (r?.kind === 'drive' && !r.error && google.can('drive') && P.drive && !P.drive.mail) whose().then(m => { if (P.drive) { P.drive.mail = m; app.save(); } }).catch(() => {}); if (google.can('drive')) setTimeout(() => sync.names(), 5000);
+    if (!r || r.quiet) { if (r && sync.job && google.can('drive')) resume(); return; } if (r.error) return toast(r.error, 10000); if (r.stays) toast('Done. You stay signed in from now on.', 5000); const t = r.then || {}; if (r.kind === 'youtube') return app.ytView.read();
+    if (t.go === 'dupes') { D = null; app.openPanel('dupes', 'keep'); return scan(); } if (t.go === 'bin') { await openDupes(); return bin(); } if (t.go === 'drive') return drive(t); if (t.go === 'play' && !r.stays) toast('Signed in. Tap play.', 5000); if (sync.job) resume();
   }
-  /** At start: get a new pass without a question, when the old one has run out. Resolves true when the page is leaving. */
-  const renew = async () => !!P.drive?.mail && !app.PREVIEW && navigator.onLine !== false && !!clientId() && !google.token('drive') && google.renew(clientId(), P.drive.mail);
-  return { renew, link, drive, saveSheet, resume, needDrive, settings, pDupes, openDupes, back, setup };
+  /** At start, without a secret: get a new pass without a question, when the old one has run out. Resolves true when the page is leaving. */
+  const renew = async () => !google.stays('drive') && !!P.drive?.mail && !app.PREVIEW && navigator.onLine !== false && !!clientId() && !google.can('drive') && google.renew(clientId(), P.drive.mail);
+  return { renew, link, drive, forGood, saveSheet, resume, needDrive, settings, pDupes, openDupes, back, setup };
 }

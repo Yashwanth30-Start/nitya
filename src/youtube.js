@@ -64,28 +64,29 @@ export class YouTube extends EventTarget {
   }
   #sort(l, a) { return a ? [...l].sort((x, y) => y.audio - x.audio) : l; }
 
-  async #ready(host) {
-    if (this.player) return;
+  /** Get the player ready. Ahead of time if you can: an iPhone starts a video from a tap only if the player is already there. */
+  warm(host, id) { return this.made ||= this.#make(host, id).catch(e => { this.made = null; throw e; }); }
+  async #make(host, id) {
     await new Promise((ok, no) => { // register the callback BEFORE loading the script, or a cached script can call it too early
       const t = setTimeout(() => no(new Error('YouTube’s player did not load.')), 15000), go = () => { clearTimeout(t); ok(); };
       if (window.YT?.Player) return go(); window.onYouTubeIframeAPIReady = go; script('https://www.youtube.com/iframe_api').catch(no);
     });
     const slot = document.createElement('div'); host.replaceChildren(slot);
-    await new Promise(ok => { this.player = new YT.Player(slot, { width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, origin: location.origin }, events: { onReady: ok, onStateChange: e => this.#change(e.data), onError: e => this.#error(e.data) } }); });
+    await new Promise(ok => { this.player = new YT.Player(slot, { width: '100%', height: '100%', ...(id && { videoId: id }), playerVars: { playsinline: 1, rel: 0, origin: location.origin }, events: { onReady: ok, onStateChange: e => this.#change(e.data), onError: e => this.#error(e.data) } }); });
   }
-  async play(host, list, i = 0) { this.queue = list; this.pos = i; this.pasted = false; await this.#ready(host); this.#cue(); }
+  async play(host, list, i = 0) { this.queue = list; this.pos = i; this.pasted = false; await this.warm(host, list[i]?.id); this.#cue(); }
   #cue() { const v = this.queue[this.pos]; if (!v) return; this.want = true; this.player.loadVideoById(v.id); this.#say('song', v); }
   /** Any public or unlisted playlist link works without signing in. */
   async playLink(host, link) {
     const u = link.trim(), id = /[?&]list=([\w-]+)/.exec(u)?.[1] || (/^(PL|OL|RD|UU)[\w-]{10,}$/.test(u) ? u : null), v = /(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/.exec(u)?.[1];
     if (!id && !v) throw new Error('That is not a YouTube playlist or video link.');
     if (/^(LL|LM)$/.test(id)) throw new Error('Your likes are private, so a link cannot open them. Connect your account, or copy those songs into an unlisted playlist.');
-    await this.#ready(host); this.want = true; this.pasted = true; this.queue = []; this.pos = -1; if (id) this.player.loadPlaylist({ list: id, listType: 'playlist' }); else this.player.loadVideoById(v);
+    await this.warm(host, v); this.want = true; this.pasted = true; this.queue = []; this.pos = -1; if (id) this.player.loadPlaylist({ list: id, listType: 'playlist' }); else this.player.loadVideoById(v);
   }
   #change(s) {
     this.state = { '-1': 'loading', 0: 'ended', 1: 'playing', 2: 'paused', 3: 'loading', 5: 'ready' }[s] || 'idle';
     if (s === 1 && this.pasted) { const d = this.player.getVideoData(); this.#say('song', { id: d.video_id, title: d.title, by: d.author.replace(/ - Topic$/, '') }); }
-    if (s === 0 && !this.pasted) this.next(); this.#say('state');
+    this.#say('state'); if (s === 0 && !this.pasted) this.solo ? this.#say('ended') : this.next(); // solo: one video at a time, and app.js decides what comes next
   }
   #error(code) { // 101 and 150 mean the owner blocked playback outside YouTube
     const v = this.queue[this.pos]; if (v) this.bad.add(v.id); this.#say('skip', { v, blocked: code === 101 || code === 150 });
@@ -94,6 +95,11 @@ export class YouTube extends EventTarget {
   toggle() { if (!this.player) return; this.want = this.state !== 'playing'; this.want ? this.player.playVideo() : this.player.pauseVideo(); }
   next() { if (this.pasted) return this.player.nextVideo(); if (!this.queue.length) return; this.pos = (this.pos + 1) % this.queue.length; this.#cue(); }
   prev() { if (this.pasted) return this.player.previousVideo(); if (!this.queue.length) return; if (this.player.getCurrentTime?.() > 4) return this.player.seekTo(0, true); this.pos = (this.pos - 1 + this.queue.length) % this.queue.length; this.#cue(); }
+  get time() { return this.player?.getCurrentTime?.() || 0; }
+  get duration() { return this.player?.getDuration?.() || 0; }
+  seek(s) { this.player?.seekTo?.(Math.max(0, s), true); }
+  /** Pause because the picture went out of sight. `want` stays, so it goes on when the picture is back. */
+  held() { this.player?.pauseVideo?.(); }
   stop() { this.want = false; try { this.player?.pauseVideo(); } catch { /* not ready yet */ } }
   resume() { if (this.want && this.player && this.state !== 'playing') this.player.playVideo(); }
 

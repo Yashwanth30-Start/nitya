@@ -3,7 +3,7 @@
 // A linked song you play is fetched first and kept for a while. A saved song needs no signal and no sign-in.
 import * as store from './store.js';
 import * as drive from './drive.js';
-import { token, left, SignInNeeded } from './google.js';
+import { can, left, SignInNeeded } from './google.js';
 import { parsePath, folderName, isShelf, fold } from './names.js';
 import { film } from './films.js';
 import { classic } from './classics.js';
@@ -21,15 +21,18 @@ export const small = t => big(t) ? t.size * .16 : t.size > 7e6 ? t.size * .45 : 
 export class Sync extends EventTarget {
   constructor(tracks) { super(); this.tracks = tracks; this.job = null; this.run = null; this.wait = new Map(); this.squeeze = Promise.resolve(); }
   #say(t, d) { this.dispatchEvent(new CustomEvent(t, { detail: d })); }
-  get ready() { return navigator.onLine !== false && !!token('drive'); }
+  get ready() { return navigator.onLine !== false && can('drive'); }
   /** Can this song start right now? */
   can(t) { return onPhone(t) || this.ready; }
-  /** Minutes until Google's pass runs out. */
+  /** Minutes until Google's pass runs out. Endless once the app can renew it by itself. */
   get minutes() { return left('drive') / 60e3; }
   /** How much of a song has arrived, 0 to 1. */
   part(t) { return this.wait.get(t.id)?.part || 0; }
   /** Stop fetching songs that are no longer coming up. Songs being saved on purpose go on. */
   only(ids) { for (const [id, w] of this.wait) if (!w.save && !ids.has(id)) w.ctrl.abort(); }
+
+  /** Give up on a song that stopped arriving. The one who asked for it gets an error and moves on. */
+  cut(t) { this.wait.get(t.id)?.ctrl.abort(new Error('Drive stopped answering.')); }
 
   /** Match the library to the folder in Drive. Likes, play counts and playlists stay with their songs. */
   async merge(files, root) {
@@ -40,8 +43,9 @@ export class Sync extends EventTarget {
       const p = parsePath(path), t = { id, title: p.title, artist: p.singer, album: p.film, year: p.year, genre: '', dur: 0, liked: false, plays: 0, last: 0, added: f.at || Date.now(), lyrics: '', synced: null, file: f.name, path, size: f.size, drive: { id: f.id, md5: f.md5 }, here: 0 };
       this.#place(t); this.tracks.set(id, t); seen.add(id); put.push([id, t]); fresh++;
     }
-    const gone = [...this.tracks.values()].filter(t => t.drive && !seen.has(t.id)); // removed from Drive: a saved copy stays yours
-    for (const t of gone) if (t.here === 2) { t.size = t.kept || t.size; delete t.drive; put.push([t.id, t]); } else { this.tracks.delete(t.id); for (const s of ['tracks', 'blobs', 'art']) store.del(s, t.id); }
+    const out = [], gone = [...this.tracks.values()].filter(t => t.drive && !seen.has(t.id)); // removed from Drive: a saved copy stays yours
+    for (const t of gone) if (t.here === 2) { t.size = t.kept || t.size; delete t.drive; put.push([t.id, t]); } else { this.tracks.delete(t.id); out.push(t); }
+    await store.delMany('tracks', out.map(t => t.id)); await store.delMany('blobs', out.filter(t => t.here).map(t => t.id)); await store.delMany('art', out.filter(t => t.hasArt).map(t => t.id));
     await store.putMany('tracks', put); return { total: n, fresh, gone: gone.filter(t => !t.drive || t.here !== 2).length };
   }
 
